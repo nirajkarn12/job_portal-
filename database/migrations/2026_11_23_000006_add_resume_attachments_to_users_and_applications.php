@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('resume_path', 191)->nullable();
+            $table->string('resume_original_name', 255)->nullable();
+        });
+
+        Schema::table('job_applications', function (Blueprint $table) {
+            $table->string('resume_path', 191)->nullable();
+            $table->string('resume_original_name', 255)->nullable();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('job_applications', function (Blueprint $table) {
+            $table->dropColumn(['resume_path', 'resume_original_name']);
+        });
+
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropColumn(['resume_path', 'resume_original_name']);
+        });
+    }
+};

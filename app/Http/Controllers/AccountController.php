@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\AccountRegistrationRequest;
+use App\Models\Company;
+use App\Models\User;
+use App\Models\WebsiteSetting;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class AccountController extends Controller
+{
+    public function login(): View
+    {
+        return view('account.login');
+    }
+
+    public function authenticate(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email', 'max:191'],
+            'password' => ['required', 'string'],
+        ]);
+
+        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            throw ValidationException::withMessages([
+                'email' => trans('auth.failed'),
+            ]);
+        }
+
+        $request->session()->regenerate();
+        $user = $request->user();
+
+        return redirect()->intended(
+            $user->is_admin ? route('admin.dashboard') : route('account.dashboard'),
+        );
+    }
+
+    public function register(Request $request): View
+    {
+        return view('account.register', [
+            'accountType' => $request->query('type') === 'employer' ? 'employer' : 'candidate',
+        ]);
+    }
+
+    public function store(AccountRegistrationRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $user = DB::transaction(function () use ($data): User {
+            $company = null;
+            if ($data['account_type'] === 'employer') {
+                $company = Company::create([
+                    'name' => $data['company_name'],
+                    'slug' => $this->uniqueCompanySlug($data['company_name']),
+                    'email' => $data['email'],
+                    'phone' => $data['company_phone'] ?? $data['phone'] ?? null,
+                    'website' => $data['company_website'] ?? null,
+                    'industry' => $data['company_industry'] ?? null,
+                    'location' => $data['company_location'] ?? null,
+                    'is_active' => false,
+                ]);
+            }
+
+            return User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'account_type' => $data['account_type'],
+                'company_id' => $company?->id,
+                'phone' => $data['phone'] ?? null,
+            ]);
+        });
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('account.dashboard');
+    }
+
+    public function dashboard(Request $request): View|RedirectResponse
+    {
+        $account = $request->user();
+        if ($account->is_admin) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        $account->load(['company', 'trainer']);
+        if ($account->account_type === 'trainer' && $account->trainer?->is_active) {
+            return redirect()->route('trainer.dashboard');
+        }
+
+        $applications = $account->account_type === 'candidate'
+            ? $account->applications()->with('job.company')->latest('submitted_at')->limit(5)->get()
+            : collect();
+        $savedJobs = $account->account_type === 'candidate'
+            ? $account->savedJobs()->with('company')->latest('saved_jobs.created_at')->limit(10)->get()
+            : collect();
+
+        return view('account.dashboard', [
+            'account' => $account,
+            'applications' => $applications,
+            'savedJobs' => $savedJobs,
+            'contactEmail' => WebsiteSetting::current()->contact_email,
+        ]);
+    }
+
+    public function trainerDashboard(Request $request): View
+    {
+        $trainer = $request->user()->trainer;
+        $trainings = $trainer->trainings()
+            ->withCount('registrations')
+            ->latest()
+            ->limit(5)
+            ->get();
+
+        return view('trainer.dashboard', [
+            'trainer' => $trainer,
+            'trainings' => $trainings,
+            'trainingCount' => $trainer->trainings()->count(),
+            'publishedCount' => $trainer->trainings()->where('status', 'published')->count(),
+        ]);
+    }
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('account.login');
+    }
+
+    private function uniqueCompanySlug(string $name): string
+    {
+        $baseSlug = Str::slug($name) ?: 'employer';
+        $slug = $baseSlug;
+        $suffix = 2;
+
+        while (Company::query()->where('slug', $slug)->exists()) {
+            $slug = $baseSlug.'-'.$suffix++;
+        }
+
+        return $slug;
+    }
+}

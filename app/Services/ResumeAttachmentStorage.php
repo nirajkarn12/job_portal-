@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ResumeAttachmentStorage
+{
+    private const DISK = 'resumes';
+
+    public function delete(?string $path, string $owner): void
+    {
+        if ($path === null || $path === '') {
+            return;
+        }
+
+        abort_unless($this->belongsToOwner($path, $owner), 404);
+
+        $disk = Storage::disk(self::DISK);
+        if ($disk->exists($path) && ! $disk->delete($path)) {
+            throw new \RuntimeException('The stored resume file could not be deleted.');
+        }
+    }
+
+    public function download(string $path, string $owner, string $originalName): StreamedResponse
+    {
+        abort_unless($this->belongsToOwner($path, $owner), 404);
+
+        $disk = Storage::disk(self::DISK);
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->download($path, $originalName, [
+            'Cache-Control' => 'private, no-store',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function belongsToOwner(string $path, string $owner): bool
+    {
+        return in_array($owner, ['applications', 'users'], true)
+            && str_starts_with($path, $owner.'/')
+            && ! str_contains($path, '..')
+            && ! str_contains($path, '\\');
+    }
+}
