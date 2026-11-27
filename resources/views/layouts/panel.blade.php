@@ -31,11 +31,13 @@
                     </div>
                 </details>
 
-                <details class="admin-nav-group" data-admin-nav-group @if (request()->routeIs('admin.companies.*', 'admin.job-categories.*', 'admin.jobs.*', 'admin.applications.*')) open @endif>
+                <details class="admin-nav-group" data-admin-nav-group @if (request()->routeIs('admin.companies.*', 'admin.job-categories.*', 'admin.location-images.*', 'admin.sponsored-advertisements.*', 'admin.jobs.*', 'admin.applications.*')) open @endif>
                     <summary><x-admin-icon name="jobs" /> Jobs and companies</summary>
                     <div class="admin-nav-submenu">
                         <a class="sidebar-link {{ request()->routeIs('admin.companies.*') ? 'active' : '' }}" href="{{ route('admin.companies.index') }}"><x-admin-icon name="companies" /> Companies</a>
                         <a class="sidebar-link {{ request()->routeIs('admin.job-categories.*') ? 'active' : '' }}" href="{{ route('admin.job-categories.index') }}"><x-admin-icon name="categories" /> Job categories</a>
+                        <a class="sidebar-link {{ request()->routeIs('admin.location-images.*') ? 'active' : '' }}" href="{{ route('admin.location-images.index') }}"><x-admin-icon name="categories" /> Location images</a>
+                        <a class="sidebar-link {{ request()->routeIs('admin.sponsored-advertisements.*') ? 'active' : '' }}" href="{{ route('admin.sponsored-advertisements.index') }}"><x-admin-icon name="media" /> Sponsored ads</a>
                         <a class="sidebar-link {{ request()->routeIs('admin.jobs.*') ? 'active' : '' }}" href="{{ route('admin.jobs.index') }}"><x-admin-icon name="jobs" /> Vacancies</a>
                         <a class="sidebar-link {{ request()->routeIs('admin.applications.*') ? 'active' : '' }}" href="{{ route('admin.applications.index') }}"><x-admin-icon name="applications" /> Applications</a>
                     </div>

@@ -18,6 +18,10 @@
         $detailImage = $hasStoredPhoto ? route('admin.trainers.photo', $record) : $record->photo_url;
         $detailImageAlt = 'Photo of '.$record->name;
         $detailImageClass = 'resource-detail-portrait';
+    } elseif ($routeName === 'admin.job-categories' && $record->imageMedia()) {
+        $detailImage = route('job-categories.image', $record);
+        $detailImageAlt = 'Image for '.$record->name;
+        $detailImageClass = 'resource-detail-category';
     } elseif ($routeName === 'admin.trainings') {
         $hasStoredBanner = $record->bannerMedia() || ($record->banner_path && $record->banner_original_name);
         $detailImage = $hasStoredBanner ? route('admin.trainings.banner', $record) : $record->banner_url;
@@ -42,7 +46,7 @@
     @endif
     <dl class="resource-details">
         @foreach ($headers as $key => $label)
-            @continue(in_array($key, ['logo_original_name', 'photo_original_name', 'banner_original_name'], true))
+            @continue(in_array($key, ['logo_original_name', 'photo_original_name', 'banner_original_name', 'category_image'], true))
             @php($value = data_get($record, $key))
             <div>
                 <dt>{{ $label }}</dt>

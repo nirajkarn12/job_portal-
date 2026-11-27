@@ -8,6 +8,7 @@ class JobCategoryGrid
     {
         return [
             'name' => 'Category',
+            'category_image' => 'Image',
             'slug' => 'Slug',
             'jobs_count' => 'Vacancies',
         ];

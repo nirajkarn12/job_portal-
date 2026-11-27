@@ -6,17 +6,21 @@ use App\Models\Company;
 use App\Models\BlogPost;
 use App\Models\Job;
 use App\Models\JobCategory;
+use App\Models\LocationImage;
+use App\Models\SponsoredAdvertisement;
 use App\Models\Training;
 use App\Models\WebsiteSetting;
 use App\Services\CompanyLogoStorage;
 use App\Services\MediaLibraryStorage;
 use App\Services\WebsiteLogoStorage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -30,6 +34,7 @@ class JobPortalController extends Controller
         }
 
         $categories = JobCategory::query()
+            ->with('media')
             ->withCount(['jobs' => fn (Builder $query) => $this->applyPublicJobConstraints($query)])
             ->orderByDesc('jobs_count')
             ->limit(8)
@@ -37,14 +42,30 @@ class JobPortalController extends Controller
 
         $companies = Company::query()
             ->where('is_active', true)
-            ->whereHas('jobs', fn (Builder $query) => $this->applyPublicJobConstraints($query))
             ->with('media')
+            ->with(['jobs' => function (HasMany $query): void {
+                $this->applyPublicJobConstraints($query->getQuery());
+                $query->select(['id', 'company_id', 'title', 'slug'])
+                    ->orderByDesc('published_at');
+            }])
             ->withCount(['jobs' => fn (Builder $query) => $this->applyPublicJobConstraints($query)])
             ->orderByDesc('jobs_count')
-            ->limit(8)
             ->get();
 
         $publicJobs = $this->publicJobs();
+        $popularLocations = $this->applyPublicJobConstraints(Job::query())
+            ->whereNotNull('location')
+            ->where('location', '<>', '')
+            ->select('location')
+            ->selectRaw('COUNT(*) as jobs_count')
+            ->groupBy('location')
+            ->orderByDesc('jobs_count')
+            ->orderBy('location')
+            ->limit(6)
+            ->get();
+        $locationImages = LocationImage::with('media')
+            ->get()
+            ->keyBy(fn (LocationImage $locationImage): string => mb_strtolower(trim($locationImage->name)));
         $hiringCompanies = Company::query()
             ->where('is_active', true)
             ->whereHas('jobs', fn (Builder $query) => $this->applyPublicJobConstraints($query))
@@ -53,6 +74,14 @@ class JobPortalController extends Controller
         return view('jobs.home', [
             'categories' => $categories,
             'companies' => $companies,
+            'sponsoredAdvertisements' => SponsoredAdvertisement::active()
+                ->with('media')
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('position'),
+            'popularLocations' => $popularLocations,
+            'locationImages' => $locationImages,
             'latestJobs' => $this->publicJobs()->orderByDesc('published_at')->latest()->limit(8)->get(),
             'latestBlogPosts' => BlogPost::published()
                 ->with('media')
@@ -77,36 +106,102 @@ class JobPortalController extends Controller
             'q' => ['nullable', 'string', 'max:120'],
             'location' => ['nullable', 'string', 'max:120'],
             'category' => ['nullable', 'string', 'max:191'],
+            'employment_types' => ['sometimes', 'array', 'max:'.count(Job::EMPLOYMENT_TYPES)],
+            'employment_types.*' => ['string', Rule::in(Job::EMPLOYMENT_TYPES)],
+            'workplace_types' => ['sometimes', 'array', 'max:'.count(Job::WORKPLACE_TYPES)],
+            'workplace_types.*' => ['string', Rule::in(Job::WORKPLACE_TYPES)],
+            'seniority_level' => ['nullable', Rule::in(Job::SENIORITY_LEVELS)],
+            'experience_required' => ['nullable', 'string', 'max:191'],
+            'locations' => ['sometimes', 'array', 'max:30'],
+            'locations.*' => ['string', 'max:191'],
+            'salary_min' => ['nullable', 'required_with:salary_max', 'integer', 'min:0', 'max:9999999999', 'multiple_of:1000'],
+            'salary_max' => ['nullable', 'required_with:salary_min', 'integer', 'min:0', 'max:9999999999', 'multiple_of:1000', 'gte:salary_min'],
         ]);
 
-        $jobs = $this->publicJobs();
         $keyword = trim($filters['q'] ?? '');
         $location = trim($filters['location'] ?? '');
-
-        if ($keyword !== '') {
-            $term = '%'.$keyword.'%';
-            $jobs->where(function (Builder $query) use ($term): void {
-                $query->where('title', 'like', $term)
-                    ->orWhere('description', 'like', $term)
-                    ->orWhereHas('company', fn (Builder $company) => $company->where('name', 'like', $term));
-            });
-        }
-
-        if ($location !== '') {
-            $jobs->where('location', 'like', '%'.$location.'%');
-        }
-
+        $employmentTypes = $filters['employment_types'] ?? [];
+        $workplaceTypes = $filters['workplace_types'] ?? [];
+        $seniorityLevel = $filters['seniority_level'] ?? '';
+        $experienceRequired = $filters['experience_required'] ?? '';
+        $locations = $filters['locations'] ?? [];
+        $salaryMinimum = (int) ($filters['salary_min'] ?? 0);
+        $salarySliderMaximum = max(
+            500000,
+            $salaryMinimum,
+            (int) ($filters['salary_max'] ?? 0),
+        );
+        $salaryMaximum = (int) ($filters['salary_max'] ?? $salarySliderMaximum);
+        $salaryActive = isset($filters['salary_min'], $filters['salary_max'])
+            && ($salaryMinimum > 0 || $salaryMaximum < $salarySliderMaximum);
         $category = trim($filters['category'] ?? '');
-        if ($category !== '') {
-            $jobs->whereHas('category', fn (Builder $query) => $query->where('slug', $category));
-        }
+        $listingFilters = [
+            'keyword' => $keyword,
+            'location' => $location,
+            'category' => $category,
+            'employment_types' => $employmentTypes,
+            'workplace_types' => $workplaceTypes,
+            'seniority_level' => $seniorityLevel,
+            'experience_required' => $experienceRequired,
+            'locations' => $locations,
+            'salary_active' => $salaryActive,
+            'salary_min' => $salaryMinimum,
+            'salary_max' => $salaryMaximum,
+            'salary_slider_max' => $salarySliderMaximum,
+        ];
+        $jobs = $this->applyJobListingFilters($this->publicJobs(), $listingFilters);
+        $applyPublicListingFilters = function (Builder $query) use ($listingFilters): void {
+            $this->applyPublicJobConstraints($query);
+            $this->applyJobListingFilters($query, $listingFilters);
+        };
 
         $categories = JobCategory::query()
+            ->with('media')
             ->withCount(['jobs' => fn (Builder $query) => $this->applyPublicJobConstraints($query)])
             ->orderBy('name')
             ->get();
+        $locationsList = $this->publicJobs()
+            ->whereNotNull('location')
+            ->where('location', '<>', '')
+            ->select('location')
+            ->distinct()
+            ->orderBy('location')
+            ->pluck('location');
+        $experienceOptions = $this->publicJobs()
+            ->whereNotNull('experience_required')
+            ->where('experience_required', '<>', '')
+            ->select('experience_required')
+            ->distinct()
+            ->orderBy('experience_required')
+            ->pluck('experience_required');
+        $matchingCompanies = Company::query()
+            ->where('is_active', true)
+            ->whereHas('jobs', $applyPublicListingFilters)
+            ->with('media')
+            ->withCount(['jobs' => $applyPublicListingFilters])
+            ->with(['jobs' => function (HasMany $query) use ($listingFilters): void {
+                $jobQuery = $query->getQuery();
+                $this->applyPublicJobConstraints($jobQuery);
+                $this->applyJobListingFilters($jobQuery, $listingFilters);
+                $query->select(['id', 'company_id', 'title', 'slug'])
+                    ->orderByDesc('published_at')
+                    ->orderByDesc('id')
+                    ->limit(2);
+            }])
+            ->orderByDesc('jobs_count')
+            ->orderBy('name')
+            ->limit(12)
+            ->get();
 
-        $isFiltered = $keyword !== '' || $location !== '' || $category !== '';
+        $isFiltered = $keyword !== ''
+            || $location !== ''
+            || $category !== ''
+            || $employmentTypes !== []
+            || $workplaceTypes !== []
+            || $seniorityLevel !== ''
+            || $experienceRequired !== ''
+            || $locations !== []
+            || $salaryActive;
         $metaTitle = $keyword !== ''
             ? $keyword.' Jobs in Nepal'
             : ($location !== '' ? 'Jobs in '.$location : 'Browse Jobs in Nepal');
@@ -114,10 +209,33 @@ class JobPortalController extends Controller
         return view('jobs.index', [
             'jobs' => $jobs->orderByDesc('published_at')->latest()->paginate(12)->withQueryString(),
             'categories' => $categories,
-            'filters' => ['q' => $keyword, 'location' => $location, 'category' => $category],
+            'matchingCompanies' => $matchingCompanies,
+            'sponsoredAdvertisements' => SponsoredAdvertisement::active()
+                ->with('media')
+                ->where('position', 'jobs_title_sidebar')
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('position'),
+            'filters' => [
+                'q' => $keyword,
+                'location' => $location,
+                'category' => $category,
+                'employment_types' => $employmentTypes,
+                'workplace_types' => $workplaceTypes,
+                'seniority_level' => $seniorityLevel,
+                'experience_required' => $experienceRequired,
+                'locations' => $locations,
+                'salary_min' => $salaryMinimum,
+                'salary_max' => $salaryMaximum,
+                'salary_active' => $salaryActive,
+            ],
+            'salarySliderMaximum' => $salarySliderMaximum,
+            'locationsList' => $locationsList,
+            'experienceOptions' => $experienceOptions,
             'metaTitle' => $metaTitle,
             'metaDescription' => $isFiltered
-                ? 'Browse matching job opportunities in Nepal. Refine your search by role, location, or category.'
+                ? 'Browse matching job opportunities in Nepal. Refine your search by role, location, category, or salary range.'
                 : 'Explore current job vacancies across Nepal by role, company, location, and career category.',
             'robots' => $isFiltered ? 'noindex, follow' : 'index, follow',
             'canonicalUrl' => route('jobs.index'),
@@ -267,6 +385,32 @@ class JobPortalController extends Controller
         return $logos->preview($company->logo_path, $company->logo_original_name);
     }
 
+    public function categoryImage(JobCategory $jobCategory, MediaLibraryStorage $mediaStorage): StreamedResponse
+    {
+        $image = $jobCategory->imageMedia();
+        abort_unless($image, 404);
+
+        return $mediaStorage->preview($image, true);
+    }
+
+    public function locationImage(LocationImage $locationImage, MediaLibraryStorage $mediaStorage): StreamedResponse
+    {
+        $image = $locationImage->imageMedia();
+        abort_unless($image, 404);
+
+        return $mediaStorage->preview($image, true);
+    }
+
+    public function sponsoredAdvertisementImage(
+        SponsoredAdvertisement $sponsoredAdvertisement,
+        MediaLibraryStorage $mediaStorage,
+    ): StreamedResponse {
+        $image = $sponsoredAdvertisement->imageMedia();
+        abort_unless($image, 404);
+
+        return $mediaStorage->preview($image, true);
+    }
+
     public function websiteLogo(WebsiteLogoStorage $logos, MediaLibraryStorage $mediaStorage): StreamedResponse
     {
         $settings = WebsiteSetting::current();
@@ -351,7 +495,7 @@ class JobPortalController extends Controller
     private function publicJobs(bool $includeExpired = false): Builder
     {
         return $this->applyPublicJobConstraints(
-            Job::query()->with(['company', 'category']),
+            Job::query()->with(['company.media', 'category']),
             $includeExpired,
         );
     }
@@ -368,6 +512,59 @@ class JobPortalController extends Controller
         return $query->where(fn (Builder $published) => $published->whereNull('published_at')
                 ->orWhere('published_at', '<=', now()))
             ->whereHas('company', fn (Builder $company) => $company->where('is_active', true));
+    }
+
+    private function applyJobListingFilters(Builder $query, array $filters): Builder
+    {
+        if ($filters['keyword'] !== '') {
+            $term = '%'.$filters['keyword'].'%';
+            $query->where(function (Builder $matching) use ($term): void {
+                $matching->where('title', 'like', $term)
+                    ->orWhere('description', 'like', $term)
+                    ->orWhereHas('company', fn (Builder $company) => $company->where('name', 'like', $term));
+            });
+        }
+
+        if ($filters['location'] !== '') {
+            $query->where('location', 'like', '%'.$filters['location'].'%');
+        }
+
+        if ($filters['category'] !== '') {
+            $query->whereHas('category', fn (Builder $category) => $category->where('slug', $filters['category']));
+        }
+
+        if ($filters['employment_types'] !== []) {
+            $query->whereIn('employment_type', $filters['employment_types']);
+        }
+
+        if ($filters['workplace_types'] !== []) {
+            $query->whereIn('workplace_type', $filters['workplace_types']);
+        }
+
+        if ($filters['seniority_level'] !== '') {
+            $query->where('seniority_level', $filters['seniority_level']);
+        }
+
+        if ($filters['experience_required'] !== '') {
+            $query->where('experience_required', $filters['experience_required']);
+        }
+
+        if ($filters['locations'] !== []) {
+            $query->whereIn('location', $filters['locations']);
+        }
+
+        if ($filters['salary_active']) {
+            $query->where('salary_currency', 'NPR')
+                ->where('salary_period', 'monthly')
+                ->where(fn (Builder $salary) => $salary->whereNotNull('salary_min')->orWhereNotNull('salary_max'))
+                ->where(fn (Builder $salary) => $salary->whereNull('salary_max')->orWhere('salary_max', '>=', $filters['salary_min']));
+
+            if ($filters['salary_max'] < $filters['salary_slider_max']) {
+                $query->where(fn (Builder $salary) => $salary->whereNull('salary_min')->orWhere('salary_min', '<=', $filters['salary_max']));
+            }
+        }
+
+        return $query;
     }
 
     private function schemaEmploymentType(string $type): string

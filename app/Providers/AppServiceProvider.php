@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\BlogPost;
 use App\Models\JobCategory;
+use App\Models\Training;
 use App\Models\WebsiteSetting;
 use Illuminate\Support\Facades\View as ViewFacade;
 use Illuminate\Support\ServiceProvider;
@@ -38,13 +40,28 @@ class AppServiceProvider extends ServiceProvider
         });
 
         ViewFacade::composer('layouts.public', function (View $view): void {
-            $view->with('navigationCategories', JobCategory::query()
-                ->whereHas('jobs', fn ($jobs) => $jobs
+            $view->with([
+                'navigationCategories' => JobCategory::query()
+                    ->whereHas('jobs', fn ($jobs) => $jobs
+                        ->where('status', 'published')
+                        ->whereHas('company', fn ($companies) => $companies->where('is_active', true)))
+                    ->orderBy('name')
+                    ->limit(8)
+                    ->get(['name', 'slug']),
+                'navigationTrainings' => Training::query()
                     ->where('status', 'published')
-                    ->whereHas('company', fn ($companies) => $companies->where('is_active', true)))
-                ->orderBy('name')
-                ->limit(8)
-                ->get(['name', 'slug']));
+                    ->whereDate('ends_on', '>=', today())
+                    ->with('media')
+                    ->orderBy('starts_on')
+                    ->limit(4)
+                    ->get(),
+                'navigationBlogPosts' => BlogPost::published()
+                    ->with('media')
+                    ->orderByDesc('published_at')
+                    ->orderByDesc('created_at')
+                    ->limit(4)
+                    ->get(),
+            ]);
         });
     }
 }

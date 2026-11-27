@@ -28,6 +28,12 @@ class JobCategoryRequest extends FormRequest
             'name' => ['required', 'string', 'max:100', Rule::unique('job_categories', 'name')->ignore($category)],
             'slug' => ['required', 'string', 'max:191', 'alpha_dash', Rule::unique('job_categories', 'slug')->ignore($category)],
             'description' => ['nullable', 'string'],
+            'image_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,bmp', 'max:5120'],
+            'image_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(fn ($query) => $query
+                ->where('collection_name', 'library')
+                ->where('custom_properties->visibility', 'public')
+                ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']))],
+            'remove_image' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -9,7 +9,9 @@ use App\Http\Controllers\Admin\CompanyController;
 use App\Http\Controllers\Admin\JobApplicationController;
 use App\Http\Controllers\Admin\JobCategoryController;
 use App\Http\Controllers\Admin\JobController;
+use App\Http\Controllers\Admin\LocationImageController;
 use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\SponsoredAdvertisementController;
 use App\Http\Controllers\Admin\TrainerController;
 use App\Http\Controllers\Admin\TrainingController;
 use App\Http\Controllers\Admin\TrainingRegistrationController as AdminTrainingRegistrationController;
@@ -29,6 +31,9 @@ Route::get('/favicon.png', [JobPortalController::class, 'favicon'])->name('websi
 Route::view('/contact', 'contact')->name('contact');
 Route::get('/jobs', [JobPortalController::class, 'index'])->name('jobs.index');
 Route::get('/jobs/{job:slug}', [JobPortalController::class, 'show'])->name('jobs.show');
+Route::get('/job-categories/{jobCategory}/image', [JobPortalController::class, 'categoryImage'])->name('job-categories.image');
+Route::get('/location-images/{locationImage}/image', [JobPortalController::class, 'locationImage'])->name('location-images.image');
+Route::get('/sponsored-advertisements/{sponsoredAdvertisement}/image', [JobPortalController::class, 'sponsoredAdvertisementImage'])->name('sponsored-advertisements.image');
 Route::middleware('auth')->group(function (): void {
     Route::post('/jobs/{job:slug}/save', [SavedJobController::class, 'store'])->name('jobs.save');
     Route::delete('/jobs/{job:slug}/save', [SavedJobController::class, 'destroy'])->name('jobs.unsave');
@@ -102,6 +107,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->parameters(['training-registrations' => 'trainingRegistration']);
     Route::resource('job-categories', JobCategoryController::class)
         ->parameters(['job-categories' => 'jobCategory']);
+    Route::resource('location-images', LocationImageController::class)
+        ->except('show')
+        ->parameters(['location-images' => 'locationImage']);
+    Route::resource('sponsored-advertisements', SponsoredAdvertisementController::class)
+        ->except('show')
+        ->parameters(['sponsored-advertisements' => 'sponsoredAdvertisement']);
     Route::resource('jobs', JobController::class);
     Route::resource('applications', JobApplicationController::class);
     Route::resource('users', AdminUserController::class);

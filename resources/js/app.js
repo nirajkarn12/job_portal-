@@ -208,6 +208,46 @@ const updateJobFilterState = () => {
 updateJobFilterState();
 jobFilterMedia.addEventListener('change', updateJobFilterState);
 
+document.querySelectorAll('[data-salary-filter]').forEach((form) => {
+    const minimum = form.querySelector('[name="salary_min"]');
+    const maximum = form.querySelector('[name="salary_max"]');
+    const minimumValue = form.querySelector('[data-salary-min-value]');
+    const maximumValue = form.querySelector('[data-salary-max-value]');
+
+    if (
+        !(minimum instanceof HTMLInputElement)
+        || !(maximum instanceof HTMLInputElement)
+        || !(minimumValue instanceof HTMLInputElement)
+        || !(maximumValue instanceof HTMLInputElement)
+    ) return;
+
+    const updateNumberInputs = (changedRange) => {
+        if (Number(minimum.value) > Number(maximum.value)) {
+            if (changedRange === minimum) {
+                maximum.value = minimum.value;
+            } else {
+                minimum.value = maximum.value;
+            }
+        }
+
+        minimumValue.value = minimum.value;
+        maximumValue.value = maximum.value;
+    };
+
+    const updateRangeFromNumber = (numberInput, rangeInput) => {
+        const fallback = rangeInput === minimum ? 0 : Number(maximum.max);
+        const value = numberInput.value === '' ? fallback : Number(numberInput.value);
+        rangeInput.value = String(Math.max(Number(rangeInput.min), Math.min(Number(rangeInput.max), value)));
+        updateNumberInputs(rangeInput);
+    };
+
+    minimum.addEventListener('input', () => updateNumberInputs(minimum));
+    maximum.addEventListener('input', () => updateNumberInputs(maximum));
+    minimumValue.addEventListener('change', () => updateRangeFromNumber(minimumValue, minimum));
+    maximumValue.addEventListener('change', () => updateRangeFromNumber(maximumValue, maximum));
+    updateNumberInputs(null);
+});
+
 const announceBlogShareStatus = (message) => {
     const status = document.querySelector('[data-blog-share-status]');
     if (status instanceof HTMLElement) status.textContent = message;

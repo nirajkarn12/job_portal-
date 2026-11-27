@@ -41,26 +41,32 @@
     </div>
 </section>
 
-@if ($companies->isNotEmpty())
+@if ($companies->isNotEmpty() || $sponsoredAdvertisements->has('home_company_marquee'))
     <section class="top-employers-section" id="top-employers" aria-labelledby="top-employers-heading">
         <div class="portal-section-heading">
         
             <a class="portal-text-link" href="{{ route('companies.index') }}">View all companies <span aria-hidden="true">→</span></a>
         </div>
-        <div class="employer-marquee" aria-label="Companies currently hiring">
-            <div class="employer-marquee-track">
-                <div class="employer-marquee-group">
-                    @foreach ($companies as $company)
-                        @include('jobs.partials.employer-marquee-item', ['company' => $company, 'decorative' => false])
-                    @endforeach
-                </div>
-                <div class="employer-marquee-group" aria-hidden="true">
-                    @foreach ($companies as $company)
-                        @include('jobs.partials.employer-marquee-item', ['company' => $company, 'decorative' => true])
-                    @endforeach
+        @if ($sponsoredAdvertisements->has('home_company_marquee'))
+            @foreach ($sponsoredAdvertisements->get('home_company_marquee') as $sponsoredAdvertisement)
+                @include('jobs.partials.sponsored-advertisement', ['advertisement' => $sponsoredAdvertisement, 'placement' => 'home_company_marquee'])
+            @endforeach
+        @else
+            <div class="employer-marquee" aria-label="Active companies">
+                <div class="employer-marquee-track">
+                    <div class="employer-marquee-group">
+                        @foreach ($companies as $company)
+                            @include('jobs.partials.employer-marquee-item', ['company' => $company, 'decorative' => false])
+                        @endforeach
+                    </div>
+                    <div class="employer-marquee-group" aria-hidden="true">
+                        @foreach ($companies as $company)
+                            @include('jobs.partials.employer-marquee-item', ['company' => $company, 'decorative' => true])
+                        @endforeach
+                    </div>
                 </div>
             </div>
-        </div>
+        @endif
     </section>
 @endif
 
@@ -72,7 +78,11 @@
     <div class="category-tile-grid">
         @forelse ($categories as $category)
             <a class="category-tile" href="{{ route('jobs.index', ['category' => $category->slug]) }}">
-                <span class="category-tile-icon" aria-hidden="true">{{ mb_substr($category->name, 0, 1) }}</span>
+                @if ($category->imageMedia())
+                    <img class="category-tile-icon category-tile-image" src="{{ route('job-categories.image', $category) }}" alt="" loading="lazy">
+                @else
+                    <span class="category-tile-icon" aria-hidden="true">{{ mb_substr($category->name, 0, 1) }}</span>
+                @endif
                 <span class="category-tile-copy"><strong>{{ $category->name }}</strong><small>{{ $category->jobs_count }} open roles</small></span>
                 <span class="category-tile-arrow" aria-hidden="true">↗</span>
             </a>
@@ -81,6 +91,32 @@
         @endforelse
     </div>
 </section>
+
+@if ($popularLocations->isNotEmpty())
+    <section class="portal-section home-location-section" aria-labelledby="home-location-heading">
+        <div class="portal-section-heading">
+            <div>
+                <p class="portal-eyebrow">EXPLORE BY LOCATION</p>
+                <h2 id="home-location-heading">Find jobs near you</h2>
+            </div>
+            <a class="portal-text-link" href="{{ route('jobs.index') }}">View all jobs <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="home-location-grid">
+            @foreach ($popularLocations as $popularLocation)
+                @php($locationImage = $locationImages->get(mb_strtolower(trim($popularLocation->location))))
+                <a class="home-location-card" href="{{ route('jobs.index', ['location' => $popularLocation->location]) }}">
+                    @if ($locationImage && $locationImage->imageMedia())
+                        <img class="home-location-image" src="{{ route('location-images.image', $locationImage) }}" alt="" loading="lazy">
+                    @else
+                        <span class="home-location-image-fallback" aria-hidden="true">{{ mb_substr($popularLocation->location, 0, 1) }}</span>
+                    @endif
+                    <span class="home-location-copy"><strong>{{ $popularLocation->location }}</strong><small>{{ $popularLocation->jobs_count }} {{ \Illuminate\Support\Str::plural('job', $popularLocation->jobs_count) }}</small></span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+@endif
 
 <section class="latest-opportunity-layout{{ $training ? ' has-training' : '' }}{{ $latestBlogPosts->isNotEmpty() ? ' has-blog' : '' }}" aria-label="Latest jobs, training, and blog posts">
     <div class="latest-jobs-section">
@@ -151,4 +187,70 @@
         </div>
     @endif
 </section>
+
+@if ($companies->isNotEmpty())
+    <section class="portal-section home-company-section" aria-labelledby="home-company-heading">
+        <div class="portal-section-heading">
+            <div>
+                <p class="portal-eyebrow">EMPLOYERS AND OPPORTUNITIES</p>
+                <h2 id="home-company-heading">Companies and their open jobs</h2>
+            </div>
+            <a class="portal-text-link" href="{{ route('companies.index') }}">All companies <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="home-company-grid">
+            @foreach ($companies as $company)
+                @include('jobs.partials.company-opportunity-card', ['company' => $company])
+            @endforeach
+        </div>
+    </section>
+@endif
+
+@guest
+    @foreach ($sponsoredAdvertisements->get('before_next_step', collect()) as $sponsoredAdvertisement)
+        @include('jobs.partials.sponsored-advertisement', ['advertisement' => $sponsoredAdvertisement, 'placement' => 'before_next_step'])
+    @endforeach
+    <section class="portal-section home-audience-section" aria-labelledby="home-audience-heading">
+        <div class="portal-section-heading">
+            <div>
+                <p class="portal-eyebrow">YOUR NEXT STEP</p>
+                <h2 id="home-audience-heading">Find opportunities. Hire with confidence.</h2>
+            </div>
+        </div>
+        <div class="home-audience-grid">
+            <a class="home-audience-card home-audience-candidate" href="{{ route('account.register', ['type' => 'candidate']) }}">
+                <span class="home-audience-art" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="11" y="5" width="26" height="38" rx="4"></rect>
+                        <path d="M18 15h12M18 21h12M18 27h6"></path>
+                        <circle cx="32" cy="33" r="7"></circle>
+                        <path d="m29 33 2 2 4-4"></path>
+                    </svg>
+                </span>
+                <span class="home-audience-copy">
+                    <span class="home-audience-label">FOR JOB SEEKERS</span>
+                    <strong>Find your next opportunity</strong>
+                    <span>Create a profile and keep track of roles that fit your goals.</span>
+                    <span class="home-audience-action">Join as a job seeker <span aria-hidden="true">→</span></span>
+                </span>
+            </a>
+            <a class="home-audience-card home-audience-employer" href="{{ route('account.register', ['type' => 'employer']) }}">
+                <span class="home-audience-art" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 42V12a3 3 0 0 1 3-3h19a3 3 0 0 1 3 3v30M4 42h40M15 17h4m-4 7h4m-4 7h4m5-14h3m-3 7h3m-3 7h3"></path>
+                        <path d="M32 23h7a3 3 0 0 1 3 3v16M35 31h1m-1 6h1"></path>
+                    </svg>
+                </span>
+                <span class="home-audience-copy">
+                    <span class="home-audience-label">FOR EMPLOYERS</span>
+                    <strong>Meet your next great hire</strong>
+                    <span>Set up an employer account to publish vacancies and manage applicants.</span>
+                    <span class="home-audience-action">Create an employer account <span aria-hidden="true">→</span></span>
+                </span>
+            </a>
+        </div>
+    </section>
+    @foreach ($sponsoredAdvertisements->get('after_next_step', collect()) as $sponsoredAdvertisement)
+        @include('jobs.partials.sponsored-advertisement', ['advertisement' => $sponsoredAdvertisement, 'placement' => 'after_next_step'])
+    @endforeach
+@endguest
 @endsection

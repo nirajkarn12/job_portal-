@@ -64,10 +64,19 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee('Find work that moves')
             ->assertSee('data-public-nav-toggle', false)
             ->assertDontSee('<summary class="public-nav-link">Explore', false)
-            ->assertSee('<a class="public-nav-link" href="'.route('trainings.index').'">Trainings</a>', false)
+            ->assertSee('<summary class="public-nav-link">Trainings', false)
+            ->assertSee('<summary class="public-nav-link">Blog', false)
+            ->assertSee(route('trainings.index'))
             ->assertSee($job->title)
             ->assertSee($company->name)
             ->assertSee(route('companies.logo', ['company' => $company->slug]))
+            ->assertSee('class="job-result-logo"', false)
+            ->assertSee('Find jobs near you')
+            ->assertSee(route('jobs.index', ['location' => 'Kathmandu']))
+            ->assertSee(route('account.register', ['type' => 'candidate']))
+            ->assertSee(route('account.register', ['type' => 'employer']))
+            ->assertSee('Find your next opportunity')
+            ->assertSee('Meet your next great hire')
             ->assertSee('meta name="description"', false)
             ->assertSee('rel="canonical"', false)
             ->assertDontSee('Expired Engineer')
@@ -86,7 +95,260 @@ class JobPortalFrontendTest extends TestCase
 
         $this->get(route('jobs.index', ['category' => $category->slug]))
             ->assertOk()
-            ->assertSee($job->title);
+            ->assertSee($job->title)
+            ->assertSee('class="job-result-logo"', false)
+            ->assertSee(route('companies.logo', ['company' => $company->slug]));
+    }
+
+    public function test_job_index_filters_by_monthly_npr_salary_range(): void
+    {
+        $company = $this->company('Salary Range Employer');
+        $category = JobCategory::create(['name' => 'Salary Jobs', 'slug' => 'salary-jobs']);
+        $matchingJob = $this->job($company, $category, [
+            'title' => 'Matching Monthly Salary',
+            'slug' => 'matching-monthly-salary',
+            'salary_min' => 50000,
+            'salary_max' => 100000,
+            'salary_period' => 'monthly',
+        ]);
+        $belowRangeJob = $this->job($company, $category, [
+            'title' => 'Below Salary Range',
+            'slug' => 'below-salary-range',
+            'salary_min' => 10000,
+            'salary_max' => 30000,
+            'salary_period' => 'monthly',
+        ]);
+        $aboveRangeJob = $this->job($company, $category, [
+            'title' => 'Above Salary Range',
+            'slug' => 'above-salary-range',
+            'salary_min' => 200000,
+            'salary_max' => 250000,
+            'salary_period' => 'monthly',
+        ]);
+        $highSalaryJob = $this->job($company, $category, [
+            'title' => 'Five Lakh Plus Salary',
+            'slug' => 'five-lakh-plus-salary',
+            'salary_min' => 600000,
+            'salary_max' => 800000,
+            'salary_period' => 'monthly',
+        ]);
+        $yearlyJob = $this->job($company, $category, [
+            'title' => 'Yearly Salary Job',
+            'slug' => 'yearly-salary-job',
+            'salary_min' => 50000,
+            'salary_max' => 100000,
+            'salary_period' => 'yearly',
+        ]);
+        $foreignCurrencyJob = $this->job($company, $category, [
+            'title' => 'Foreign Currency Job',
+            'slug' => 'foreign-currency-job',
+            'salary_min' => 50000,
+            'salary_max' => 100000,
+            'salary_period' => 'monthly',
+            'salary_currency' => 'USD',
+        ]);
+        $salaryUndisclosedJob = $this->job($company, $category, [
+            'title' => 'Salary Undisclosed Job',
+            'slug' => 'salary-undisclosed-job',
+        ]);
+        auth()->logout();
+
+        $this->get(route('jobs.index'))
+            ->assertOk()
+            ->assertSee($salaryUndisclosedJob->title)
+            ->assertSee('data-salary-filter', false)
+            ->assertSee('Enter range (monthly NPR; maximum includes higher salaries)');
+
+        $this->get(route('jobs.index', ['salary_min' => 40000, 'salary_max' => 120000]))
+            ->assertOk()
+            ->assertSee($matchingJob->title)
+            ->assertDontSee($belowRangeJob->title)
+            ->assertDontSee($aboveRangeJob->title)
+            ->assertDontSee($yearlyJob->title)
+            ->assertDontSee($foreignCurrencyJob->title)
+            ->assertDontSee($salaryUndisclosedJob->title)
+            ->assertSee('value="40000"', false)
+            ->assertSee('value="120000"', false)
+            ->assertSee('NRs. 500,000+')
+            ->assertSee('Clear salary filter')
+            ->assertSee('Companies and their open jobs')
+            ->assertSee('Salary Range Employer')
+            ->assertSee('1 job');
+
+        $this->get(route('jobs.index', ['salary_min' => 50000, 'salary_max' => 500000]))
+            ->assertOk()
+            ->assertSee($highSalaryJob->title)
+            ->assertSee($aboveRangeJob->title);
+
+        $this->get(route('jobs.index', ['salary_min' => 100000, 'salary_max' => 50000]))
+            ->assertSessionHasErrors('salary_max');
+    }
+
+    public function test_job_index_can_combine_supported_sidebar_filters(): void
+    {
+        $company = $this->company('Sidebar Filter Employer');
+        $category = JobCategory::create(['name' => 'Sidebar Jobs', 'slug' => 'sidebar-jobs']);
+        $matchingJob = $this->job($company, $category, [
+            'title' => 'Matching Sidebar Vacancy',
+            'slug' => 'matching-sidebar-vacancy',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'hybrid',
+            'location' => 'Kathmandu',
+            'seniority_level' => 'mid_level',
+            'experience_required' => '2 years',
+        ]);
+        $wrongEmploymentJob = $this->job($company, $category, [
+            'title' => 'Part Time Sidebar Vacancy',
+            'slug' => 'part-time-sidebar-vacancy',
+            'employment_type' => 'part_time',
+            'workplace_type' => 'hybrid',
+            'location' => 'Kathmandu',
+            'seniority_level' => 'mid_level',
+            'experience_required' => '2 years',
+        ]);
+        $wrongWorkplaceJob = $this->job($company, $category, [
+            'title' => 'Onsite Sidebar Vacancy',
+            'slug' => 'onsite-sidebar-vacancy',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'onsite',
+            'location' => 'Kathmandu',
+            'seniority_level' => 'mid_level',
+            'experience_required' => '2 years',
+        ]);
+        auth()->logout();
+
+        $this->get(route('jobs.index', [
+            'employment_types' => ['full_time'],
+            'workplace_types' => ['hybrid'],
+            'seniority_level' => 'mid_level',
+            'experience_required' => '2 years',
+            'locations' => ['Kathmandu'],
+        ]))
+            ->assertOk()
+            ->assertSee($matchingJob->title)
+            ->assertDontSee($wrongEmploymentJob->title)
+            ->assertDontSee($wrongWorkplaceJob->title)
+            ->assertSee('Employment type')
+            ->assertSee('Location type')
+            ->assertSee('Experience required');
+    }
+
+    public function test_job_index_groups_companies_by_matching_category_openings(): void
+    {
+        $company = $this->company('Category Match Employer');
+        $otherCompany = $this->company('Other Category Employer');
+        $category = JobCategory::create(['name' => 'Matching Category', 'slug' => 'matching-category']);
+        $otherCategory = JobCategory::create(['name' => 'Other Category', 'slug' => 'other-category']);
+
+        foreach (range(1, 3) as $index) {
+            $this->job($company, $category, [
+                'title' => 'Matching Category Role '.$index,
+                'slug' => 'matching-category-role-'.$index,
+            ]);
+        }
+        $this->job($company, $otherCategory, [
+            'title' => 'Unmatched Role At Same Company',
+            'slug' => 'unmatched-role-at-same-company',
+        ]);
+        $this->job($otherCompany, $otherCategory, [
+            'title' => 'Unmatched Employer Role',
+            'slug' => 'unmatched-employer-role',
+        ]);
+
+        auth()->logout();
+        $response = $this->get(route('jobs.index', ['category' => $category->slug]))
+            ->assertOk()
+            ->assertSee('Companies and their open jobs')
+            ->assertSee('Category Match Employer')
+            ->assertSee('3 jobs')
+            ->assertSee('+ 1 more openings')
+            ->assertSee('Matching Category Role 1')
+            ->assertSee('Matching Category Role 2')
+            ->assertDontSee('Unmatched Role At Same Company')
+            ->assertDontSee('Other Category Employer');
+
+        $this->assertSame(1, substr_count($response->getContent(), 'class="home-company-card"'));
+    }
+
+    public function test_navigation_shows_training_links_and_blog_thumbnails(): void
+    {
+        $trainer = Trainer::create([
+            'name' => 'Navigation Trainer',
+            'slug' => 'navigation-trainer',
+            'role' => 'Trainer',
+            'is_active' => true,
+        ]);
+        $training = Training::create([
+            'trainer_id' => $trainer->id,
+            'title' => 'Navigation Skills Training',
+            'slug' => 'navigation-skills-training',
+            'starts_on' => today()->addDays(2),
+            'ends_on' => today()->addDays(3),
+            'session_count' => 1,
+            'timing' => '10 AM',
+            'venue' => 'Online',
+            'duration_hours' => 2,
+            'status' => 'published',
+        ]);
+        app(MediaLibraryStorage::class)->store(
+            $training,
+            UploadedFile::fake()->image('navigation-training-banner.png'),
+            'training_banner',
+            'public',
+        );
+        $blogPost = BlogPost::create([
+            'title' => 'Navigation Career Advice',
+            'slug' => 'navigation-career-advice',
+            'body_markdown' => 'Useful career advice.',
+            'status' => 'published',
+            'published_at' => now(),
+        ]);
+        app(MediaLibraryStorage::class)->store(
+            $blogPost,
+            UploadedFile::fake()->image('navigation-blog-banner.png'),
+            'blog_banner',
+            'public',
+        );
+
+        auth()->logout();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Browse all trainings')
+            ->assertSee(route('trainings.show', $training))
+            ->assertSee($training->title)
+            ->assertSee(route('trainings.banner', $training))
+            ->assertSee('Browse all articles')
+            ->assertSee($blogPost->title)
+            ->assertSee('public-nav-content-thumb', false)
+            ->assertSee(route('blogs.banner', $blogPost));
+    }
+
+    public function test_homepage_marquee_includes_all_active_companies(): void
+    {
+        $category = JobCategory::create(['name' => 'Marquee Jobs', 'slug' => 'marquee-jobs']);
+
+        foreach (range(1, 9) as $index) {
+            $company = $this->company('Marquee Employer '.$index);
+            $logoUrl = 'https://example.test/company-'.$index.'.png';
+            $company->update(['logo_url' => $logoUrl]);
+            $this->job($company, $category, [
+                'title' => 'Marquee Role '.$index,
+                'slug' => 'marquee-role-'.$index,
+            ]);
+        }
+        $companyWithoutVacancies = $this->company('Marquee Employer 10');
+        $companyWithoutVacancies->update(['logo_url' => 'https://example.test/company-10.png']);
+
+        auth()->logout();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Marquee Employer 9')
+            ->assertSee('https://example.test/company-9.png')
+            ->assertSee('Marquee Employer 10')
+            ->assertSee('https://example.test/company-10.png')
+            ->assertSee('home-company-section', false)
+            ->assertSee('1 job')
+            ->assertSee('0 jobs');
     }
 
     public function test_homepage_stacks_career_insights_with_the_upcoming_training_banner(): void
@@ -146,7 +408,12 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee('blog-side-card', false)
             ->assertSee('Career insights')
             ->assertSee('Homepage Role 8')
-            ->assertDontSee('Homepage Role 9');
+            ->assertDontSee('Homepage Role 9')
+            ->assertSee('home-company-section', false)
+            ->assertSee('Homepage Test Employer')
+            ->assertSee('9 jobs')
+            ->assertSee('Homepage Role 1')
+            ->assertSee('+ 7 more openings');
 
         $this->assertSame(8, substr_count($response->getContent(), 'class="job-result-card"'));
     }

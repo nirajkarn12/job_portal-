@@ -31,6 +31,12 @@
                             <td>
                                 @if ($key === 'logo_original_name' && ($record->logoMedia() || $value))
                                     <img class="company-logo-preview" src="{{ route('admin.companies.logo', $record) }}" alt="Logo for {{ $record->name }}">
+                                @elseif ($key === 'category_image' && $record->imageMedia())
+                                    <img class="company-logo-preview category-grid-image" src="{{ route('job-categories.image', $record) }}" alt="Image for {{ $record->name }}">
+                                @elseif ($key === 'location_image' && $record->imageMedia())
+                                    <img class="company-logo-preview category-grid-image" src="{{ route('location-images.image', $record) }}" alt="Image for {{ $record->name }}">
+                                @elseif ($key === 'sponsored_advertisement_image' && $record->imageMedia())
+                                    <img class="company-logo-preview category-grid-image" src="{{ route('sponsored-advertisements.image', $record) }}" alt="Banner for {{ $record->title }}">
                                 @elseif ($key === 'photo_original_name' && ($record->photoMedia() || $value))
                                     <img class="company-logo-preview" src="{{ route($routeName.'.photo', $record) }}" alt="Photo of {{ $record->name }}">
                                 @elseif ($key === 'banner_original_name' && ($record->bannerMedia() || $value))

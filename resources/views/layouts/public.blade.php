@@ -91,8 +91,54 @@
                         @endif
                     </div>
                 </details>
-                <a class="public-nav-link" href="{{ route('trainings.index') }}">Trainings</a>
-                <a class="public-nav-link" href="{{ route('blogs.index') }}">Blog</a>
+                <details class="public-nav-dropdown">
+                    <summary class="public-nav-link">Trainings <span aria-hidden="true"></span></summary>
+                    <div class="public-nav-menu">
+                        <a class="public-nav-menu-feature" href="{{ route('trainings.index') }}">Browse all trainings <span aria-hidden="true">→</span></a>
+                        @if ($navigationTrainings->isNotEmpty())
+                            <span class="public-nav-menu-label">Upcoming trainings</span>
+                            @foreach ($navigationTrainings as $training)
+                                <a class="public-nav-training-item" href="{{ route('trainings.show', $training) }}">
+                                    @if ($training->bannerMedia() || $training->banner_path)
+                                        <img class="public-nav-content-thumb" src="{{ route('trainings.banner', $training) }}" alt="" loading="lazy">
+                                    @elseif ($training->banner_url)
+                                        <img class="public-nav-content-thumb" src="{{ $training->banner_url }}" alt="" loading="lazy">
+                                    @else
+                                        <span class="public-nav-content-thumb public-nav-content-fallback" aria-hidden="true">{{ mb_substr($training->title, 0, 1) }}</span>
+                                    @endif
+                                    <span class="public-nav-training-copy">
+                                        <strong>{{ $training->title }}</strong>
+                                        <small>{{ $training->starts_on->format('M j, Y') }}</small>
+                                    </span>
+                                </a>
+                            @endforeach
+                        @endif
+                    </div>
+                </details>
+                <details class="public-nav-dropdown public-nav-dropdown-blog">
+                    <summary class="public-nav-link">Blog <span aria-hidden="true"></span></summary>
+                    <div class="public-nav-menu public-nav-menu-blog">
+                        <a class="public-nav-menu-feature" href="{{ route('blogs.index') }}">Browse all articles <span aria-hidden="true">→</span></a>
+                        @if ($navigationBlogPosts->isNotEmpty())
+                            <span class="public-nav-menu-label">Recent articles</span>
+                            @foreach ($navigationBlogPosts as $blogPost)
+                                <a class="public-nav-blog-item" href="{{ route('blogs.show', $blogPost) }}">
+                                    @if ($blogPost->bannerMedia())
+                                        <img class="public-nav-content-thumb" src="{{ route('blogs.banner', $blogPost) }}" alt="" loading="lazy">
+                                    @elseif ($blogPost->banner_url)
+                                        <img class="public-nav-content-thumb" src="{{ $blogPost->banner_url }}" alt="" loading="lazy">
+                                    @else
+                                        <span class="public-nav-content-thumb public-nav-content-fallback" aria-hidden="true">{{ mb_substr($blogPost->title, 0, 1) }}</span>
+                                    @endif
+                                    <span class="public-nav-blog-copy">
+                                        <strong>{{ $blogPost->title }}</strong>
+                                        <small>{{ ($blogPost->published_at ?: $blogPost->created_at)->format('M j, Y') }}</small>
+                                    </span>
+                                </a>
+                            @endforeach
+                        @endif
+                    </div>
+                </details>
                 <a class="public-nav-link" href="{{ route('contact') }}">Contact</a>
             </nav>
             <nav class="public-nav-actions" aria-label="Account navigation">
