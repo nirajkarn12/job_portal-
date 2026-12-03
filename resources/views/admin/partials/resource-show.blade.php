@@ -35,7 +35,9 @@
     </div>
     <div class="action-cell">
         <a class="text-button" href="{{ route($routeName.'.index') }}">Back to list</a>
-        <a class="primary-link" href="{{ route($routeName.'.edit', $record) }}">Edit</a>
+        @if ($editable ?? true)
+            <a class="primary-link" href="{{ route($routeName.'.edit', $record) }}">Edit</a>
+        @endif
     </div>
 </div>
 <section class="table-card resource-detail-card">

@@ -51,6 +51,8 @@ class WebsiteSetting extends Model implements HasMedia
     {
         $this->addMediaCollection('website_logo')->useDisk('media')->singleFile();
         $this->addMediaCollection('homepage_hero')->useDisk('media')->singleFile();
+        $this->addMediaCollection('contact_page_banner')->useDisk('media')->singleFile();
+        $this->addMediaCollection('blog_index_banner')->useDisk('media')->singleFile();
     }
 
     public function logoMedia(): ?Media
@@ -61,5 +63,15 @@ class WebsiteSetting extends Model implements HasMedia
     public function heroBannerMedia(): ?Media
     {
         return $this->getFirstMedia('homepage_hero');
+    }
+
+    public function contactPageBannerMedia(): ?Media
+    {
+        return $this->getFirstMedia('contact_page_banner') ?: $this->heroBannerMedia();
+    }
+
+    public function blogIndexBannerMedia(): ?Media
+    {
+        return $this->getFirstMedia('blog_index_banner') ?: $this->heroBannerMedia();
     }
 }

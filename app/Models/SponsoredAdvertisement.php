@@ -14,6 +14,8 @@ class SponsoredAdvertisement extends Model implements HasMedia
 
     public const POSITIONS = [
         'home_company_marquee' => 'Homepage company marquee',
+        'home_location_heading' => 'Homepage full-width location banner',
+        'home_jobs_sidebar' => 'Homepage latest jobs sidebar',
         'jobs_title_sidebar' => 'Jobs title banner side',
         'before_next_step' => 'Above Your Next Step',
         'after_next_step' => 'Below Your Next Step',

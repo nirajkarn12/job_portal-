@@ -3,7 +3,13 @@
 @section('title', 'Professional trainings')
 
 @section('content')
-<section class="training-hero">
+@php
+    $trainingPageBanner = $websiteSettings->heroBannerMedia();
+@endphp
+<section class="training-hero public-page-hero page-banner-heading{{ $trainingPageBanner ? ' has-page-banner' : '' }}">
+    @if ($trainingPageBanner)
+        <img class="page-heading-banner-image" src="{{ route('website.hero-banner') }}" alt="" aria-hidden="true">
+    @endif
     <p class="eyebrow">LEARN AND GROW</p>
     <h1>Professional trainings</h1>
     <p>Practical programs designed to help you build skills and move your career forward.</p>

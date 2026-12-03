@@ -4,7 +4,7 @@
 
 @section('panel-content')
 <section class="resource-form-card">
-    <div class="form-intro"><h2>User account</h2><p>Manage account details, role access, and administrator permissions.</p></div>
+    <div class="form-intro"><h2>User account</h2><p>Assign a role to control access to the shared panel.</p></div>
     <form class="resource-form" method="POST" enctype="multipart/form-data" action="{{ $account->exists ? route('admin.users.update', $account) : route('admin.users.store') }}">
         @csrf
         @if ($account->exists) @method('PUT') @endif
@@ -29,13 +29,13 @@
                 <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password">
             </div>
             <div class="form-field">
-                <label for="account_type">Account type *</label>
-                <select id="account_type" name="account_type" required>
-                    @foreach (['candidate' => 'Job seeker', 'employer' => 'Employer', 'trainer' => 'Trainer'] as $value => $label)
-                        <option value="{{ $value }}" @selected(old('account_type', $account->account_type ?? 'candidate') === $value)>{{ $label }}</option>
+                <label for="role_id">Role *</label>
+                <select id="role_id" name="role_id" required>
+                    @foreach ([10 => 'Candidate (10)', 20 => 'Trainer (20)', 30 => 'Employer (30)', 100 => 'Administrator (100)'] as $value => $label)
+                        <option value="{{ $value }}" @selected((int) old('role_id', $account->role_id ?? 10) === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
-                @error('account_type') <span class="field-error">{{ $message }}</span> @enderror
+                @error('role_id') <span class="field-error">{{ $message }}</span> @enderror
             </div>
             <div class="form-field">
                 <label for="company_id">Company</label>
@@ -46,7 +46,7 @@
                     @endforeach
                 </select>
                 @error('company_id') <span class="field-error">{{ $message }}</span> @enderror
-                <span class="muted-copy">Only employer accounts use this link. Link trainer logins to a trainer profile in Trainers.</span>
+                <span class="muted-copy">Required for employers. Link trainer logins to a trainer profile in Trainers.</span>
             </div>
             <div class="form-field">
                 <label for="phone">Phone</label>
@@ -81,11 +81,6 @@
                 <label for="bio">Profile summary</label>
                 <textarea id="bio" name="bio" rows="6">{{ old('bio', $account->bio) }}</textarea>
                 @error('bio') <span class="field-error">{{ $message }}</span> @enderror
-            </div>
-            <div class="form-field form-field-wide">
-                <input type="hidden" name="is_admin" value="0">
-                <label class="checkbox-field"><input type="checkbox" name="is_admin" value="1" @checked(old('is_admin', $account->is_admin ?? false))> Administrator access</label>
-                @error('is_admin') <span class="field-error">{{ $message }}</span> @enderror
             </div>
         </div>
         @include('admin.partials.form-actions', ['indexRoute' => 'admin.users.index', 'submitLabel' => $account->exists ? 'Save user' : 'Create user'])

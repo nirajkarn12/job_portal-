@@ -7,6 +7,7 @@
 
 @section('content')
 @php
+    $jobsPageBanner = $websiteSettings->heroBannerMedia();
     $categoryFilterBase = array_filter([
         'q' => $filters['q'],
         'location' => $filters['location'],
@@ -29,7 +30,10 @@
         'locations' => $filters['locations'] ?: null,
     ], fn ($value) => $value !== null && $value !== '' && $value !== []);
 @endphp
-<section class="jobs-page-heading">
+<section class="jobs-page-heading public-page-hero page-banner-heading{{ $jobsPageBanner ? ' has-page-banner' : '' }}">
+    @if ($jobsPageBanner)
+        <img class="page-heading-banner-image" src="{{ route('website.hero-banner') }}" alt="" aria-hidden="true">
+    @endif
     <div class="jobs-page-heading-content">
         <div class="jobs-page-heading-copy">
             <p class="portal-eyebrow">CAREER OPPORTUNITIES</p>

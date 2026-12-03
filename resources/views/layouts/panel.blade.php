@@ -5,15 +5,22 @@
 @endsection
 
 @section('content')
-@php($isAdmin = auth()->user()->is_admin)
-<div class="admin-shell">
+@php
+    $panelUser = auth()->user();
+    $isAdmin = $panelUser->isAdmin();
+    $isEmployer = $panelUser->isEmployer();
+    $isCandidate = $panelUser->isCandidate();
+    $isTrainer = $panelUser->isTrainer();
+    $workspaceLabel = $isAdmin ? 'ADMIN WORKSPACE' : ($isEmployer ? 'EMPLOYER WORKSPACE' : ($isCandidate ? 'JOB SEEKER WORKSPACE' : 'TRAINER WORKSPACE'));
+@endphp
+<div class="admin-shell" data-admin-nav-ready="false">
     <aside class="admin-sidebar" id="admin-sidebar" data-admin-sidebar>
-        <a class="sidebar-brand" href="{{ $isAdmin ? route('admin.dashboard') : route('trainer.dashboard') }}">
+        <a class="sidebar-brand" href="{{ $isTrainer ? route('trainer.dashboard') : route('admin.dashboard') }}">
             <img class="brand-mark brand-mark-small brand-mark-image" src="{{ route('website.favicon') }}" alt="" aria-hidden="true">
-            <span>Sajilo Rojgaar<span class="brand-subtitle">{{ $isAdmin ? 'ADMIN WORKSPACE' : 'TRAINER WORKSPACE' }}</span></span>
+            <span>Sajilo Rojgaar<span class="brand-subtitle">{{ $workspaceLabel }}</span></span>
         </a>
-        <p class="nav-caption">{{ $isAdmin ? 'ADMIN MENU' : 'TRAINER MENU' }}</p>
-        <nav class="admin-navigation" aria-label="{{ $isAdmin ? 'Admin navigation' : 'Trainer navigation' }}">
+        <p class="nav-caption">{{ $workspaceLabel }}</p>
+        <nav class="admin-navigation" aria-label="{{ $workspaceLabel }}">
             @if ($isAdmin)
                 <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">
                     <x-admin-icon name="home" /> Overview
@@ -66,6 +73,37 @@
                         <a class="sidebar-link {{ request()->routeIs('admin.sessions.*') ? 'active' : '' }}" href="{{ route('admin.sessions.index') }}"><x-admin-icon name="sessions" /> Sessions</a>
                     </div>
                 </details>
+            @elseif ($isEmployer)
+                <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">
+                    <x-admin-icon name="home" /> Overview
+                </a>
+                <a class="sidebar-link {{ request()->routeIs('account.profile.*') ? 'active' : '' }}" href="{{ route('account.profile.edit') }}">
+                    <x-admin-icon name="profile" /> Company and profile
+                </a>
+                <details class="admin-nav-group" data-admin-nav-group @if (request()->routeIs('admin.jobs.*', 'admin.applications.*')) open @endif>
+                    <summary><x-admin-icon name="jobs" /> Hiring</summary>
+                    <div class="admin-nav-submenu">
+                        <a class="sidebar-link {{ request()->routeIs('admin.jobs.index') ? 'active' : '' }}" href="{{ route('admin.jobs.index') }}"><x-admin-icon name="jobs" /> My vacancies</a>
+                        <a class="sidebar-link {{ request()->routeIs('admin.jobs.create') ? 'active' : '' }}" href="{{ route('admin.jobs.create') }}"><x-admin-icon name="add" /> Add vacancy</a>
+                        <a class="sidebar-link {{ request()->routeIs('admin.applications.*') ? 'active' : '' }}" href="{{ route('admin.applications.index') }}"><x-admin-icon name="applications" /> Applications</a>
+                    </div>
+                </details>
+                <a class="sidebar-link" href="{{ route('home') }}"><x-admin-icon name="external" /> View website</a>
+            @elseif ($isCandidate)
+                <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">
+                    <x-admin-icon name="home" /> Overview
+                </a>
+                <a class="sidebar-link {{ request()->routeIs('account.profile.*') ? 'active' : '' }}" href="{{ route('account.profile.edit') }}">
+                    <x-admin-icon name="profile" /> Edit profile
+                </a>
+                <details class="admin-nav-group" data-admin-nav-group @if (request()->routeIs('admin.jobs.*', 'admin.applications.*')) open @endif>
+                    <summary><x-admin-icon name="jobs" /> Jobs</summary>
+                    <div class="admin-nav-submenu">
+                        <a class="sidebar-link {{ request()->routeIs('admin.jobs.index') ? 'active' : '' }}" href="{{ route('admin.jobs.index') }}"><x-admin-icon name="jobs" /> Browse jobs</a>
+                        <a class="sidebar-link {{ request()->routeIs('admin.applications.*') ? 'active' : '' }}" href="{{ route('admin.applications.index') }}"><x-admin-icon name="applications" /> My applications</a>
+                    </div>
+                </details>
+                <a class="sidebar-link" href="{{ route('home') }}"><x-admin-icon name="external" /> View website</a>
             @else
                 <a class="sidebar-link {{ request()->routeIs('trainer.dashboard') ? 'active' : '' }}" href="{{ route('trainer.dashboard') }}">
                     <x-admin-icon name="home" /> Overview
@@ -85,18 +123,19 @@
         </nav>
         <div class="sidebar-note">
             <span class="status-dot"></span>
-            <span>{{ $isAdmin ? 'Administrator access' : 'Trainer account active' }}</span>
+            <span>{{ $isAdmin ? 'Administrator access' : ($isEmployer ? 'Employer account active' : ($isCandidate ? 'Job seeker account active' : 'Trainer account active')) }}</span>
         </div>
     </aside>
+
+    <button class="admin-sidebar-edge-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-sidebar" data-admin-nav-toggle>
+        <span aria-hidden="true">☰</span>
+    </button>
 
     <div class="admin-main">
         <header class="admin-header">
             <div class="admin-header-titlebar">
-                <button class="admin-nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-sidebar" data-admin-nav-toggle>
-                    <span aria-hidden="true">☰</span>
-                </button>
                 <div>
-                    <p class="eyebrow">{{ $isAdmin ? 'ADMINISTRATION' : 'TRAINER WORKSPACE' }}</p>
+                    <p class="eyebrow">{{ $workspaceLabel }}</p>
                     <h1>@yield('page-title', 'Dashboard')</h1>
                 </div>
             </div>
@@ -118,7 +157,7 @@
 
         <main class="dashboard-content">
             @yield('panel-content')
-            <footer class="admin-footer">Nepal Job Portal · {{ $isAdmin ? 'Administration' : 'Trainer workspace' }}</footer>
+            <footer class="admin-footer">Nepal Job Portal · {{ $workspaceLabel }}</footer>
         </main>
     </div>
 </div>

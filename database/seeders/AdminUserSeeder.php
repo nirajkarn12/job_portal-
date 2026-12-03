@@ -26,6 +26,9 @@ class AdminUserSeeder extends Seeder
             ],
         );
 
-        $admin->forceFill(['is_admin' => true])->save();
+        $admin->forceFill([
+            'is_admin' => true,
+            'role_id' => User::ROLE_ADMIN,
+        ])->save();
     }
 }

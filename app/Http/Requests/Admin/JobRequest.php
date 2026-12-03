@@ -11,6 +11,10 @@ class JobRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
+        if ($this->user()?->isEmployer()) {
+            $this->merge(['company_id' => $this->user()->company_id]);
+        }
+
         if (! $this->filled('slug') && $this->filled('title')) {
             $this->merge(['slug' => Str::slug($this->input('title'))]);
         }
@@ -18,7 +22,7 @@ class JobRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return (bool) $this->user()?->is_admin;
+        return $this->user()?->isAdmin() || $this->user()?->isEmployer();
     }
 
     public function rules(): array

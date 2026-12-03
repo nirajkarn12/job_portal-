@@ -10,7 +10,7 @@ class WebsiteSettingRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->is_admin;
+        return (bool) $this->user()?->isAdmin();
     }
 
     public function rules(): array
@@ -23,6 +23,8 @@ class WebsiteSettingRequest extends FormRequest
             'logo_url' => ['nullable', 'url:https', 'max:2000'],
             'logo_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,bmp', 'max:5120'],
             'hero_banner_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,bmp', 'max:10240'],
+            'contact_banner_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,bmp', 'max:10240'],
+            'blog_index_banner_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,bmp', 'max:10240'],
             'logo_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(fn ($query) => $query
                 ->where('collection_name', 'library')
                 ->where('custom_properties->visibility', 'public')
@@ -31,8 +33,18 @@ class WebsiteSettingRequest extends FormRequest
                 ->where('collection_name', 'library')
                 ->where('custom_properties->visibility', 'public')
                 ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']))],
+            'contact_banner_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(fn ($query) => $query
+                ->where('collection_name', 'library')
+                ->where('custom_properties->visibility', 'public')
+                ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']))],
+            'blog_index_banner_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(fn ($query) => $query
+                ->where('collection_name', 'library')
+                ->where('custom_properties->visibility', 'public')
+                ->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']))],
             'remove_logo' => ['sometimes', 'boolean'],
             'remove_hero_banner' => ['sometimes', 'boolean'],
+            'remove_contact_banner' => ['sometimes', 'boolean'],
+            'remove_blog_index_banner' => ['sometimes', 'boolean'],
             'meta_title' => ['nullable', 'string', 'max:191'],
             'meta_description' => ['nullable', 'string', 'max:320'],
             'meta_keywords' => ['nullable', 'string', 'max:2000'],
@@ -52,7 +64,7 @@ class WebsiteSettingRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            foreach (['logo_file', 'hero_banner_file'] as $field) {
+            foreach (['logo_file', 'hero_banner_file', 'contact_banner_file', 'blog_index_banner_file'] as $field) {
                 $uploadError = $_FILES[$field]['error'] ?? UPLOAD_ERR_OK;
                 if ($uploadError === UPLOAD_ERR_INI_SIZE) {
                     $validator->errors()->add(
@@ -68,6 +80,8 @@ class WebsiteSettingRequest extends FormRequest
                 $message = 'The entire form exceeds the active PHP post_max_size limit of '.ini_get('post_max_size').'.';
                 $validator->errors()->add('logo_file', $message);
                 $validator->errors()->add('hero_banner_file', $message);
+                $validator->errors()->add('contact_banner_file', $message);
+                $validator->errors()->add('blog_index_banner_file', $message);
             }
         });
     }

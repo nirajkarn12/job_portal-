@@ -187,8 +187,7 @@ class AdminPortalCrudTest extends TestCase
             'email' => 'sam@example.test',
             'password' => 'A-secure-password-123',
             'password_confirmation' => 'A-secure-password-123',
-            'account_type' => 'candidate',
-            'is_admin' => 0,
+            'role_id' => User::ROLE_USER,
         ])->assertRedirect(route('admin.users.index'));
 
         $account = User::where('email', 'sam@example.test')->firstOrFail();
@@ -199,8 +198,7 @@ class AdminPortalCrudTest extends TestCase
             'email' => 'sam@example.test',
             'password' => '',
             'password_confirmation' => '',
-            'account_type' => 'candidate',
-            'is_admin' => 0,
+            'role_id' => User::ROLE_USER,
         ])->assertRedirect(route('admin.users.index'));
 
         $this->assertDatabaseHas('users', ['id' => $account->id, 'name' => 'Sam Candidate Updated']);
@@ -255,15 +253,20 @@ class AdminPortalCrudTest extends TestCase
         $this->assertDatabaseHas('companies', ['id' => $company->id]);
     }
 
-    public function test_resource_routes_are_limited_to_administrators(): void
+    public function test_system_resources_are_limited_to_administrators_while_jobs_are_shared(): void
     {
         auth()->logout();
         $this->get(route('admin.jobs.index'))->assertRedirect(route('login'));
 
-        $user = User::factory()->create(['is_admin' => false]);
+        $user = User::factory()->create([
+            'is_admin' => false,
+            'account_type' => 'candidate',
+            'role_id' => User::ROLE_USER,
+        ]);
         $this->actingAs($user)
             ->get(route('admin.jobs.index'))
-            ->assertForbidden();
+            ->assertOk();
+        $this->get(route('admin.companies.index'))->assertForbidden();
     }
 
     public function test_admin_table_sorting_uses_database_columns_for_categories_jobs_and_trainers(): void

@@ -5,10 +5,10 @@
 @section('panel-content')
     @include('admin.partials.resource-grid', [
         'resourceTitle' => 'Job applications',
-        'description' => 'Review candidate submissions and update their status.',
-        'createLabel' => 'Add application',
+        'description' => $description,
+        'createLabel' => $createLabel,
         'emptyMessage' => 'No applications have been submitted.',
-        'editable' => true,
-        'deletable' => true,
+        'editable' => $editable,
+        'deletable' => $deletable,
     ])
 @endsection

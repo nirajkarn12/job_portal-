@@ -22,7 +22,7 @@ class TrainingController extends Controller
     public function index(Request $request, AdminTable $table): View
     {
         $trainings = Training::with('trainer')->withCount('registrations');
-        if (! $request->user()->is_admin) {
+        if (! $request->user()->isAdmin()) {
             $trainings->where('trainer_id', $request->user()->trainer->id);
         }
 
@@ -67,7 +67,7 @@ class TrainingController extends Controller
     {
         return view('admin.trainings.form', [
             'training' => new Training,
-            'trainers' => $request->user()->is_admin
+            'trainers' => $request->user()->isAdmin()
                 ? Trainer::where('is_active', true)->orderBy('name')->get()
                 : collect([$request->user()->trainer]),
             'mediaItems' => $media->publicImages(),
@@ -78,7 +78,7 @@ class TrainingController extends Controller
     public function store(Request $request, TrainingRequest $trainingRequest, MediaLibraryStorage $media): RedirectResponse
     {
         $data = $trainingRequest->safe()->except(['banner_file', 'remove_banner', 'banner_media_id']);
-        if (! $request->user()->is_admin) {
+        if (! $request->user()->isAdmin()) {
             $data['trainer_id'] = $request->user()->trainer->id;
         }
         $training = Training::create($data);
@@ -98,7 +98,7 @@ class TrainingController extends Controller
 
         return view('admin.trainings.form', [
             'training' => $training,
-            'trainers' => $request->user()->is_admin
+            'trainers' => $request->user()->isAdmin()
                 ? Trainer::where('is_active', true)->orWhere('id', $training->trainer_id)->orderBy('name')->get()
                 : collect([$request->user()->trainer]),
             'mediaItems' => $media->publicImages(),
@@ -116,7 +116,7 @@ class TrainingController extends Controller
         $this->authorizeTraining($request, $training);
 
         $data = $trainingRequest->safe()->except(['banner_file', 'remove_banner', 'banner_media_id']);
-        if (! $request->user()->is_admin) {
+        if (! $request->user()->isAdmin()) {
             $data['trainer_id'] = $request->user()->trainer->id;
         }
         $oldBannerPath = $training->banner_path;
@@ -179,13 +179,13 @@ class TrainingController extends Controller
 
     private function authorizeTraining(Request $request, Training $training): void
     {
-        if (! $request->user()->is_admin) {
+        if (! $request->user()->isAdmin()) {
             abort_unless($training->trainer_id === $request->user()->trainer->id, 404);
         }
     }
 
     private function routeName(Request $request): string
     {
-        return $request->user()->is_admin ? 'admin.trainings' : 'trainer.trainings';
+        return $request->user()->isAdmin() ? 'admin.trainings' : 'trainer.trainings';
     }
 }

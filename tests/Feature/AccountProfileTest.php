@@ -73,6 +73,25 @@ class AccountProfileTest extends TestCase
         $this->assertTrue(Hash::check('current-password', $account->fresh()->password));
     }
 
+    public function test_current_password_is_ignored_when_no_new_password_is_provided(): void
+    {
+        $account = User::factory()->create([
+            'password' => Hash::make('current-password'),
+        ]);
+
+        $this->actingAs($account)
+            ->put(route('account.profile.update'), [
+                'name' => 'Updated Without Password Change',
+                'email' => $account->email,
+                'current_password' => 'current-password',
+            ])
+            ->assertRedirect(route('account.profile.edit'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Updated Without Password Change', $account->fresh()->name);
+        $this->assertTrue(Hash::check('current-password', $account->fresh()->password));
+    }
+
     public function test_admin_can_edit_their_own_profile_without_changing_admin_access(): void
     {
         $admin = User::factory()->create([

@@ -37,9 +37,11 @@ class AccountController extends Controller
         $request->session()->regenerate();
         $user = $request->user();
 
-        return redirect()->intended(
-            $user->is_admin ? route('admin.dashboard') : route('account.dashboard'),
-        );
+        $destination = $user->isTrainer() && $user->trainer?->is_active
+            ? route('trainer.dashboard')
+            : ($user->isTrainer() ? route('account.dashboard') : route('admin.dashboard'));
+
+        return redirect()->intended($destination);
     }
 
     public function register(Request $request): View
@@ -71,6 +73,7 @@ class AccountController extends Controller
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
+                'role_id' => $data['account_type'] === 'employer' ? User::ROLE_EMPLOYER : User::ROLE_USER,
                 'account_type' => $data['account_type'],
                 'company_id' => $company?->id,
                 'phone' => $data['phone'] ?? null,
@@ -86,7 +89,7 @@ class AccountController extends Controller
     public function dashboard(Request $request): View|RedirectResponse
     {
         $account = $request->user();
-        if ($account->is_admin) {
+        if (! $account->isTrainer()) {
             return redirect()->route('admin.dashboard');
         }
 

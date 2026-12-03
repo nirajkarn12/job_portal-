@@ -36,7 +36,7 @@ class SavedJobController extends Controller
     private function candidate(Request $request): User
     {
         $user = $request->user();
-        abort_unless($user && ! $user->is_admin && $user->account_type === 'candidate', 404);
+        abort_unless($user?->isCandidate(), 404);
 
         return $user;
     }

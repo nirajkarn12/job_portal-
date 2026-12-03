@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\MediaLibraryStorage;
 use App\Services\ResumeAttachmentStorage;
 use App\Support\AdminTable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -21,9 +22,17 @@ class JobApplicationController extends Controller
 {
     public function index(Request $request, AdminTable $table): View
     {
+        $user = $request->user();
+        $query = JobApplication::with(['job.company', 'user']);
+        if ($user->isEmployer()) {
+            $query->whereHas('job', fn (Builder $jobs) => $jobs->where('company_id', $user->company_id));
+        } elseif ($user->isCandidate()) {
+            $query->where('user_id', $user->id);
+        }
+
         $tableData = $table->paginate(
             $request,
-            JobApplication::with(['job', 'user']),
+            $query,
             ['job.title', 'user.name', 'user.email', 'status'],
             [
                 'status' => [
@@ -42,12 +51,23 @@ class JobApplicationController extends Controller
             ...$tableData,
             'headers' => JobApplicationGrid::headers(),
             'routeName' => 'admin.applications',
+            'editable' => $user->isAdmin(),
+            'deletable' => $user->isAdmin(),
+            'createLabel' => $user->isAdmin() ? 'Add application' : null,
+            'description' => $user->isAdmin()
+                ? 'Review candidate submissions and update their status.'
+                : ($user->isEmployer() ? 'Review applications for your company’s vacancies.' : 'Review your job application history.'),
         ]);
     }
 
     public function show(JobApplication $application): View
     {
+        $this->authorizeApplicationAccess($application);
         $application->load(['job', 'user']);
+
+        if (! request()->user()->isAdmin()) {
+            return view('admin.applications.show-readonly', compact('application'));
+        }
 
         return view('admin.partials.resource-show', [
             'record' => $application,
@@ -130,6 +150,8 @@ class JobApplicationController extends Controller
         ResumeAttachmentStorage $attachments,
         MediaLibraryStorage $mediaStorage,
     ): StreamedResponse {
+        $this->authorizeApplicationAccess($application);
+
         if ($resume = $application->resumeMedia()) {
             return $mediaStorage->download($resume);
         }
@@ -140,6 +162,56 @@ class JobApplicationController extends Controller
             $application->resume_path,
             'applications',
             $application->resume_original_name,
+        );
+    }
+
+    public function apply(
+        Request $request,
+        Job $job,
+        ResumeAttachmentStorage $attachments,
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user->isCandidate(), 403);
+        abort_unless(
+            $job->status === 'published'
+                && $job->company()->where('is_active', true)->exists()
+                && (! $job->application_deadline || $job->application_deadline->gte(today())),
+            404,
+        );
+
+        $application = JobApplication::firstOrCreate(
+            ['job_id' => $job->id, 'user_id' => $user->id],
+            [
+                'status' => 'pending',
+                'resume_url' => $user->resume_url,
+                'submitted_at' => now(),
+            ],
+        );
+
+        if (! $application->wasRecentlyCreated) {
+            return back()->with('status', 'You have already applied for this vacancy.');
+        }
+
+        if ($resume = $user->resumeMedia()) {
+            $resume->copy($application, 'application_resume', 'media');
+        } elseif ($user->resume_path && $user->resume_original_name) {
+            $application->forceFill([
+                'resume_path' => $attachments->copyToApplications($user->resume_path, 'users'),
+                'resume_original_name' => $user->resume_original_name,
+            ])->save();
+        }
+
+        return back()->with('status', 'Your application was submitted.');
+    }
+
+    private function authorizeApplicationAccess(JobApplication $application): void
+    {
+        $user = request()->user();
+        abort_unless(
+            $user->isAdmin()
+                || ($user->isEmployer() && $application->job()->where('company_id', (int) $user->company_id)->exists())
+                || ($user->isCandidate() && $application->user_id === $user->id),
+            404,
         );
     }
 }

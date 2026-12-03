@@ -24,11 +24,15 @@ class AccountProfileRequest extends FormRequest
             'bio' => ['nullable', 'string', 'max:20000'],
             'profile_photo_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,gif,webp,bmp', 'max:5120'],
             'remove_profile_photo' => ['sometimes', 'boolean'],
-            'current_password' => ['nullable', 'required_with:password', 'current_password'],
-            'password' => ['nullable', 'required_with:current_password', 'string', 'min:8', 'confirmed'],
+            'current_password' => ['nullable'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ];
 
-        if (! $user->is_admin && $user->account_type === 'candidate') {
+        if ($this->filled('password')) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        if ($user->isCandidate()) {
             $rules += [
                 'resume_url' => ['nullable', 'url', 'max:191'],
                 'resume_file' => ['nullable', 'file', 'mimes:pdf,doc,docx,rtf,odt,txt,jpg,jpeg,png,gif,webp,bmp', 'max:10240'],
@@ -36,7 +40,7 @@ class AccountProfileRequest extends FormRequest
             ];
         }
 
-        if (! $user->is_admin && $user->account_type === 'employer' && $user->company) {
+        if ($user->isEmployer() && $user->company) {
             $rules += [
                 'company_name' => ['required', 'string', 'max:191'],
                 'company_email' => ['nullable', 'email', 'max:191'],
@@ -48,7 +52,7 @@ class AccountProfileRequest extends FormRequest
             ];
         }
 
-        if (! $user->is_admin && $user->account_type === 'trainer' && $user->trainer) {
+        if ($user->isTrainer() && $user->trainer) {
             $rules += [
                 'photo_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,bmp', 'max:5120'],
                 'remove_photo' => ['sometimes', 'boolean'],

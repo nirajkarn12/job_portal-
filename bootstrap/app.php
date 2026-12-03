@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureCandidate;
+use App\Http\Middleware\EnsureJobManager;
+use App\Http\Middleware\EnsurePanelAccess;
 use App\Http\Middleware\EnsureTrainer;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,11 +20,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('account/*')
             ? route('account.login')
             : route('login'));
-        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->is_admin
-            ? route('admin.dashboard')
-            : route('account.dashboard'));
+        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->isTrainer()
+            ? route('trainer.dashboard')
+            : route('admin.dashboard'));
         $middleware->alias([
             'admin' => EnsureAdmin::class,
+            'candidate' => EnsureCandidate::class,
+            'job-manager' => EnsureJobManager::class,
+            'panel' => EnsurePanelAccess::class,
             'trainer' => EnsureTrainer::class,
         ]);
     })

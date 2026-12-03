@@ -41,12 +41,15 @@ class AccountAccessTest extends TestCase
             'account_type' => 'candidate',
             'company_id' => null,
             'is_admin' => false,
+            'role_id' => User::ROLE_USER,
         ]);
 
         $this->get(route('account.dashboard'))
+            ->assertRedirect(route('admin.dashboard'));
+        $this->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Welcome, Asha Candidate')
-            ->assertSee('Recent applications');
+            ->assertSee('JOB SEEKER WORKSPACE')
+            ->assertSee('action="'.route('account.logout').'"', false);
 
         $this->post(route('account.logout'))
             ->assertRedirect(route('account.login'));
@@ -75,12 +78,21 @@ class AccountAccessTest extends TestCase
             'account_type' => 'employer',
             'company_id' => $company->id,
             'is_admin' => false,
+            'role_id' => User::ROLE_EMPLOYER,
         ]);
 
         $this->get(route('account.dashboard'))
+            ->assertRedirect(route('admin.dashboard'));
+        $this->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Pending approval')
-            ->assertSee('hidden from the public site');
+            ->assertSee('EMPLOYER WORKSPACE')
+            ->assertSee('Company pending approval')
+            ->assertSee('action="'.route('account.logout').'"', false);
+
+        $this->post(route('account.logout'))
+            ->assertRedirect(route('account.login'));
+
+        $this->assertGuest();
     }
 
     public function test_guest_is_sent_to_public_login_when_opening_account_dashboard(): void

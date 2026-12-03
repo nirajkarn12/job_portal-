@@ -94,6 +94,13 @@
 
 @if ($popularLocations->isNotEmpty())
     <section class="portal-section home-location-section" aria-labelledby="home-location-heading">
+        @if ($sponsoredAdvertisements->has('home_location_heading'))
+            <div class="home-location-sponsored-slot">
+                @foreach ($sponsoredAdvertisements->get('home_location_heading') as $sponsoredAdvertisement)
+                    @include('jobs.partials.sponsored-advertisement', ['advertisement' => $sponsoredAdvertisement, 'placement' => 'home_location_heading'])
+                @endforeach
+            </div>
+        @endif
         <div class="portal-section-heading">
             <div>
                 <p class="portal-eyebrow">EXPLORE BY LOCATION</p>
@@ -118,7 +125,7 @@
     </section>
 @endif
 
-<section class="latest-opportunity-layout{{ $training ? ' has-training' : '' }}{{ $latestBlogPosts->isNotEmpty() ? ' has-blog' : '' }}" aria-label="Latest jobs, training, and blog posts">
+<section class="latest-opportunity-layout{{ $training ? ' has-training' : '' }}{{ $latestBlogPosts->isNotEmpty() ? ' has-blog' : '' }}{{ $sponsoredAdvertisements->has('home_jobs_sidebar') ? ' has-home-sidebar' : '' }}" aria-label="Latest jobs, training, and blog posts">
     <div class="latest-jobs-section">
         <div class="portal-section-heading">
             <div><p class="portal-eyebrow">FRESH OPPORTUNITIES</p><h2 id="latest-jobs-heading">Latest job openings</h2></div>
@@ -133,7 +140,7 @@
         </div>
     </div>
 
-    @if ($training || $latestBlogPosts->isNotEmpty())
+    @if ($training || $latestBlogPosts->isNotEmpty() || $sponsoredAdvertisements->has('home_jobs_sidebar'))
         <div class="home-side-column">
             @if ($training)
                 <aside class="training-side-card" aria-labelledby="training-side-heading">
@@ -184,6 +191,9 @@
                     @endforeach
                 </aside>
             @endif
+            @foreach ($sponsoredAdvertisements->get('home_jobs_sidebar', collect()) as $sponsoredAdvertisement)
+                @include('jobs.partials.sponsored-advertisement', ['advertisement' => $sponsoredAdvertisement, 'placement' => 'home_jobs_sidebar'])
+            @endforeach
         </div>
     @endif
 </section>

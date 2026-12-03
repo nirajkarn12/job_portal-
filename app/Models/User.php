@@ -17,6 +17,14 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class User extends Authenticatable implements HasMedia
 {
+    public const ROLE_USER = 10;
+
+    public const ROLE_TRAINER = 20;
+
+    public const ROLE_EMPLOYER = 30;
+
+    public const ROLE_ADMIN = 100;
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, InteractsWithMedia, Notifiable;
 
@@ -29,6 +37,7 @@ class User extends Authenticatable implements HasMedia
         'name',
         'email',
         'password',
+        'role_id',
         'account_type',
         'company_id',
         'phone',
@@ -61,7 +70,43 @@ class User extends Authenticatable implements HasMedia
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'role_id' => 'integer',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->is_admin || $this->role_id === self::ROLE_ADMIN;
+    }
+
+    public function isEmployer(): bool
+    {
+        return ! $this->isAdmin()
+            && ($this->role_id === self::ROLE_EMPLOYER || $this->account_type === 'employer');
+    }
+
+    public function isCandidate(): bool
+    {
+        return ! $this->isAdmin()
+            && ! $this->isEmployer()
+            && ! $this->isTrainer()
+            && ($this->role_id === self::ROLE_USER || $this->account_type === 'candidate');
+    }
+
+    public function isTrainer(): bool
+    {
+        return ! $this->isAdmin()
+            && ($this->role_id === self::ROLE_TRAINER || $this->account_type === 'trainer');
+    }
+
+    public function getRoleLabelAttribute(): string
+    {
+        return match (true) {
+            $this->isAdmin() => 'Administrator',
+            $this->isEmployer() => 'Employer',
+            $this->isTrainer() => 'Trainer',
+            default => 'Candidate',
+        };
     }
 
     public function company(): BelongsTo

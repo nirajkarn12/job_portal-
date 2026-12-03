@@ -83,6 +83,48 @@
                 @endif
             </div>
             <div class="form-field form-field-wide">
+                <label for="contact_banner_file">Contact page banner (JPG, PNG, GIF, WEBP or BMP; max 10 MB)</label>
+                <input id="contact_banner_file" name="contact_banner_file" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.bmp">
+                @error('contact_banner_file') <span class="field-error">{{ $message }}</span> @enderror
+                <p class="muted-copy">Leave this empty to use the homepage hero banner. Upload an image or choose one from the public media library.</p>
+                <label for="contact_banner_media_id">Choose a public image from the media library</label>
+                <select id="contact_banner_media_id" name="contact_banner_media_id">
+                    <option value="">Keep the current banner</option>
+                    @foreach ($mediaItems as $mediaItem)
+                        <option value="{{ $mediaItem->id }}" @selected(old('contact_banner_media_id') == $mediaItem->id)>{{ $mediaItem->name }}</option>
+                    @endforeach
+                </select>
+                @error('contact_banner_media_id') <span class="field-error">{{ $message }}</span> @enderror
+                @if ($settings->contactPageBannerMedia())
+                    <img class="hero-banner-preview" src="{{ route('website.contact-banner') }}" alt="Current Contact page banner preview">
+                    <span class="muted-copy">{{ $settings->getFirstMedia('contact_page_banner')?->name ?: 'Currently using the homepage hero banner.' }}</span>
+                @endif
+                @if ($settings->getFirstMedia('contact_page_banner'))
+                    <label class="checkbox-field"><input type="checkbox" name="remove_contact_banner" value="1" @checked(old('remove_contact_banner'))> Remove Contact page banner and use the homepage hero banner</label>
+                @endif
+            </div>
+            <div class="form-field form-field-wide">
+                <label for="blog_index_banner_file">Blog page banner (JPG, PNG, GIF, WEBP or BMP; max 10 MB)</label>
+                <input id="blog_index_banner_file" name="blog_index_banner_file" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.bmp">
+                @error('blog_index_banner_file') <span class="field-error">{{ $message }}</span> @enderror
+                <p class="muted-copy">Leave this empty to use the homepage hero banner. Upload an image or choose one from the public media library.</p>
+                <label for="blog_index_banner_media_id">Choose a public image from the media library</label>
+                <select id="blog_index_banner_media_id" name="blog_index_banner_media_id">
+                    <option value="">Keep the current banner</option>
+                    @foreach ($mediaItems as $mediaItem)
+                        <option value="{{ $mediaItem->id }}" @selected(old('blog_index_banner_media_id') == $mediaItem->id)>{{ $mediaItem->name }}</option>
+                    @endforeach
+                </select>
+                @error('blog_index_banner_media_id') <span class="field-error">{{ $message }}</span> @enderror
+                @if ($settings->blogIndexBannerMedia())
+                    <img class="hero-banner-preview" src="{{ route('website.blog-index-banner') }}" alt="Current Blog page banner preview">
+                    <span class="muted-copy">{{ $settings->getFirstMedia('blog_index_banner')?->name ?: 'Currently using the homepage hero banner.' }}</span>
+                @endif
+                @if ($settings->getFirstMedia('blog_index_banner'))
+                    <label class="checkbox-field"><input type="checkbox" name="remove_blog_index_banner" value="1" @checked(old('remove_blog_index_banner'))> Remove Blog page banner and use the homepage hero banner</label>
+                @endif
+            </div>
+            <div class="form-field form-field-wide">
                 <label for="meta_title">Default SEO title</label>
                 <input id="meta_title" name="meta_title" value="{{ old('meta_title', $settings->meta_title) }}" maxlength="191">
                 @error('meta_title') <span class="field-error">{{ $message }}</span> @enderror

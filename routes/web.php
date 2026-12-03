@@ -29,6 +29,7 @@ Route::get('/', [JobPortalController::class, 'home'])->name('home');
 Route::get('/footer-logo', [JobPortalController::class, 'footerLogo'])->name('website.footer-logo');
 Route::get('/favicon.png', [JobPortalController::class, 'favicon'])->name('website.favicon');
 Route::view('/contact', 'contact')->name('contact');
+Route::get('/contact-banner', [WebsiteSettingController::class, 'contactBanner'])->name('website.contact-banner');
 Route::get('/jobs', [JobPortalController::class, 'index'])->name('jobs.index');
 Route::get('/jobs/{job:slug}', [JobPortalController::class, 'show'])->name('jobs.show');
 Route::get('/job-categories/{jobCategory}/image', [JobPortalController::class, 'categoryImage'])->name('job-categories.image');
@@ -42,6 +43,7 @@ Route::get('/companies', [JobPortalController::class, 'companies'])->name('compa
 Route::get('/companies/{company:slug}/logo', [JobPortalController::class, 'companyLogo'])->name('companies.logo');
 Route::get('/companies/{company:slug}', [JobPortalController::class, 'company'])->name('companies.show');
 Route::get('/blogs', [BlogController::class, 'index'])->name('blogs.index');
+Route::get('/blog-index-banner', [WebsiteSettingController::class, 'blogIndexBanner'])->name('website.blog-index-banner');
 Route::get('/blogs/{blog:slug}/banner', [BlogController::class, 'banner'])->name('blogs.banner');
 Route::get('/blogs/{blog:slug}', [BlogController::class, 'show'])->name('blogs.show');
 Route::get('/site-logo', [JobPortalController::class, 'websiteLogo'])->name('website.logo');
@@ -82,9 +84,21 @@ Route::post('/trainings/{training:slug}/register', [TrainingRegistrationControll
 Route::get('/trainings/{training:slug}/banner', [TrainingCatalogController::class, 'banner'])->name('trainings.banner');
 Route::get('/trainers/{trainer:slug}/photo', [TrainingCatalogController::class, 'trainerPhoto'])->name('trainers.photo');
 
-Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function (): void {
+Route::middleware(['auth', 'panel'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', AdminDashboardController::class)->name('dashboard');
     Route::post('/logout', [AdminAuthController::class, 'destroy'])->name('logout');
+    Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
+    Route::get('/applications', [JobApplicationController::class, 'index'])->name('applications.index');
+    Route::post('/jobs/{job}/apply', [JobApplicationController::class, 'apply'])
+        ->middleware('candidate')
+        ->name('jobs.apply');
+    Route::middleware('job-manager')->group(function (): void {
+        Route::resource('jobs', JobController::class)->except(['index', 'show']);
+    });
+    Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
+});
+
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/settings', [WebsiteSettingController::class, 'edit'])->name('website-settings.edit');
     Route::put('/settings', [WebsiteSettingController::class, 'update'])->name('website-settings.update');
     Route::get('/settings/logo', [WebsiteSettingController::class, 'logo'])->name('website-settings.logo');
@@ -113,13 +127,16 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('sponsored-advertisements', SponsoredAdvertisementController::class)
         ->except('show')
         ->parameters(['sponsored-advertisements' => 'sponsoredAdvertisement']);
-    Route::resource('jobs', JobController::class);
-    Route::resource('applications', JobApplicationController::class);
+    Route::resource('applications', JobApplicationController::class)->except(['index', 'show']);
     Route::resource('users', AdminUserController::class);
-    Route::get('/applications/{application}/resume', [JobApplicationController::class, 'resume'])->name('applications.resume');
     Route::get('/users/{user}/resume', [AdminUserController::class, 'resume'])->name('users.resume');
     Route::get('/sessions', [AdminSessionController::class, 'index'])->name('sessions.index');
     Route::delete('/sessions/{session}', [AdminSessionController::class, 'destroy'])->name('sessions.destroy');
+});
+
+Route::middleware(['auth', 'panel'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/applications/{application}', [JobApplicationController::class, 'show'])->name('applications.show');
+    Route::get('/applications/{application}/resume', [JobApplicationController::class, 'resume'])->name('applications.resume');
 });
 
 Route::middleware(['auth', 'trainer'])->prefix('trainer')->name('trainer.')->group(function (): void {

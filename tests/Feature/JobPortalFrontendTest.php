@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Company;
 use App\Models\BlogPost;
+use App\Models\Company;
 use App\Models\Job;
 use App\Models\JobCategory;
 use App\Models\Trainer;
@@ -530,9 +530,12 @@ class JobPortalFrontendTest extends TestCase
             ->assertOk()
             ->assertSee('data-toast-message="Job saved to your account."', false);
         $this->get(route('account.dashboard'))
+            ->assertRedirect(route('admin.dashboard'));
+        $this->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Saved jobs')
-            ->assertSee($job->title);
+            ->assertSee($job->title)
+            ->assertSee(route('jobs.show', ['job' => $job->slug]), false);
 
         $this->from(route('jobs.show', ['job' => $job->slug]))
             ->delete(route('jobs.unsave', ['job' => $job->slug]))
@@ -640,6 +643,8 @@ class JobPortalFrontendTest extends TestCase
             ->assertHeader('Cache-Control', 'max-age=86400, public');
 
         $this->get(route('login'))
+            ->assertRedirect(route('account.login'));
+        $this->get(route('account.login'))
             ->assertOk()
             ->assertSee('rel="icon" type="image/png" href="'.route('website.favicon').'"', false);
 
@@ -714,6 +719,72 @@ class JobPortalFrontendTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'image/jpeg')
             ->assertHeader('Cache-Control', 'max-age=86400, public');
+
+        $this->get(route('contact'))
+            ->assertOk()
+            ->assertSee('has-page-banner', false)
+            ->assertSee('src="'.route('website.contact-banner').'"', false);
+        $this->get(route('blogs.index'))
+            ->assertOk()
+            ->assertSee('has-page-banner', false)
+            ->assertSee('src="'.route('website.blog-index-banner').'"', false);
+        $this->get(route('website.contact-banner'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg');
+        $this->get(route('website.blog-index-banner'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg');
+    }
+
+    public function test_admin_can_manage_contact_and_blog_banners_independently(): void
+    {
+        $this->get(route('admin.website-settings.edit'))
+            ->assertOk()
+            ->assertSee('Contact page banner')
+            ->assertSee('Blog page banner')
+            ->assertSee('Leave this empty to use the homepage hero banner.');
+
+        $this->put(route('admin.website-settings.update'), [
+            'site_name' => 'Career Nepal',
+            'hero_banner_file' => UploadedFile::fake()->image('homepage-fallback.jpg'),
+            'contact_banner_file' => UploadedFile::fake()->image('contact-banner.jpg'),
+            'blog_index_banner_file' => UploadedFile::fake()->image('blog-banner.jpg'),
+        ])->assertRedirect(route('admin.website-settings.edit'))
+            ->assertSessionHasNoErrors();
+
+        $settings = WebsiteSetting::findOrFail(1);
+        $this->assertSame('contact-banner.jpg', $settings->getFirstMedia('contact_page_banner')?->name);
+        $this->assertSame('blog-banner.jpg', $settings->getFirstMedia('blog_index_banner')?->name);
+        $this->assertNotSame(
+            $settings->contactPageBannerMedia()?->id,
+            $settings->blogIndexBannerMedia()?->id,
+        );
+
+        auth()->logout();
+        $this->get(route('contact'))
+            ->assertOk()
+            ->assertSee('has-page-banner', false)
+            ->assertSee('src="'.route('website.contact-banner').'"', false);
+        $this->get(route('blogs.index'))
+            ->assertOk()
+            ->assertSee('has-page-banner', false)
+            ->assertSee('src="'.route('website.blog-index-banner').'"', false);
+        $this->get(route('website.contact-banner'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg');
+        $this->get(route('website.blog-index-banner'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg');
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->put(route('admin.website-settings.update'), [
+            'site_name' => 'Career Nepal',
+            'remove_contact_banner' => 1,
+        ])->assertRedirect(route('admin.website-settings.edit'));
+
+        $settings->refresh();
+        $this->assertSame('homepage-fallback.jpg', $settings->contactPageBannerMedia()?->name);
+        $this->assertSame('blog-banner.jpg', $settings->blogIndexBannerMedia()?->name);
     }
 
     public function test_demo_seeder_populates_public_homepage_with_idempotent_sample_records(): void

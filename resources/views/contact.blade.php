@@ -5,8 +5,12 @@
 @section('canonical', route('contact'))
 
 @section('content')
+@php($contactPageBanner = $websiteSettings->contactPageBannerMedia())
 <section class="contact-page" aria-labelledby="contact-page-title">
-    <div class="contact-page-heading">
+    <div class="contact-page-heading public-page-hero page-banner-heading{{ $contactPageBanner ? ' has-page-banner' : '' }}">
+        @if ($contactPageBanner)
+            <img class="page-heading-banner-image" src="{{ route('website.contact-banner') }}" alt="" aria-hidden="true">
+        @endif
         <p class="portal-eyebrow">WE’RE HERE TO HELP</p>
         <h1 id="contact-page-title">Contact us</h1>
         <p>Get in touch with our team using the details below.</p>

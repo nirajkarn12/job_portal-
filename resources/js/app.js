@@ -124,6 +124,8 @@ const setAdminNavigationOpen = (isOpen) => {
 };
 
 if (adminShell instanceof HTMLElement && adminSidebar instanceof HTMLElement && adminNavToggle instanceof HTMLButtonElement) {
+    adminShell.dataset.adminNavReady = 'true';
+    setAdminNavigationOpen(false);
     adminNavToggle.addEventListener('click', () => {
         setAdminNavigationOpen(adminNavToggle.getAttribute('aria-expanded') !== 'true');
     });

@@ -24,16 +24,17 @@ class AdminUserController extends Controller
             User::with('company'),
             ['name', 'email', 'phone', 'headline', 'company.name'],
             [
-                'account_type' => [
-                    'label' => 'Account type',
-                    'options' => ['candidate' => 'Candidate', 'employer' => 'Employer', 'trainer' => 'Trainer'],
-                ],
-                'is_admin' => [
-                    'label' => 'Admin access',
-                    'options' => ['1' => 'Administrator', '0' => 'Standard user'],
+                'role_id' => [
+                    'label' => 'Role',
+                    'options' => [
+                        User::ROLE_USER => 'Candidate',
+                        User::ROLE_TRAINER => 'Trainer',
+                        User::ROLE_EMPLOYER => 'Employer',
+                        User::ROLE_ADMIN => 'Administrator',
+                    ],
                 ],
             ],
-            ['name' => 'Name', 'email' => 'Email', 'account_type' => 'Account type', 'created_at' => 'Joined'],
+            ['name' => 'Name', 'email' => 'Email', 'created_at' => 'Joined'],
             'created_at',
         );
 
@@ -67,7 +68,8 @@ class AdminUserController extends Controller
     public function store(AdminUserRequest $request, MediaLibraryStorage $media): RedirectResponse
     {
         $data = $request->safe()->except(['resume_file', 'remove_resume']);
-        $isAdmin = (bool) $data['is_admin'];
+        $data = $this->applyRole($data);
+        $isAdmin = $data['is_admin'];
         unset($data['is_admin'], $data['password_confirmation']);
 
         $account = User::create($data);
@@ -94,18 +96,19 @@ class AdminUserController extends Controller
         MediaLibraryStorage $media,
     ): RedirectResponse {
         $data = $request->safe()->except(['resume_file', 'remove_resume']);
-        $isAdmin = (bool) $data['is_admin'];
+        $data = $this->applyRole($data);
+        $isAdmin = $data['is_admin'];
 
         if ($user->is($request->user()) && ! $isAdmin) {
-            return back()->withInput()->withErrors(['is_admin' => 'You cannot remove your own administrator access.']);
+            return back()->withInput()->withErrors(['role_id' => 'You cannot remove your own administrator access.']);
         }
 
-        if ($user->trainer && $data['account_type'] !== 'trainer') {
-            return back()->withInput()->withErrors(['account_type' => 'Unlink this account from its trainer profile before changing its role.']);
+        if ($user->trainer && $data['role_id'] !== User::ROLE_TRAINER) {
+            return back()->withInput()->withErrors(['role_id' => 'Unlink this account from its trainer profile before changing its role.']);
         }
 
-        if ($user->is_admin && ! $isAdmin && User::where('is_admin', true)->count() === 1) {
-            return back()->withInput()->withErrors(['is_admin' => 'At least one administrator account must remain.']);
+        if ($user->isAdmin() && ! $isAdmin && $this->administratorCount() === 1) {
+            return back()->withInput()->withErrors(['role_id' => 'At least one administrator account must remain.']);
         }
 
         unset($data['is_admin'], $data['password_confirmation']);
@@ -149,7 +152,7 @@ class AdminUserController extends Controller
             return back()->withErrors(['resource' => 'You cannot delete your own account.']);
         }
 
-        if ($user->is_admin && User::where('is_admin', true)->count() === 1) {
+        if ($user->isAdmin() && $this->administratorCount() === 1) {
             return back()->withErrors(['resource' => 'The last administrator account cannot be deleted.']);
         }
 
@@ -181,5 +184,32 @@ class AdminUserController extends Controller
         abort_unless($user->resume_path && $user->resume_original_name, 404);
 
         return $attachments->download($user->resume_path, 'users', $user->resume_original_name);
+    }
+
+    private function applyRole(array $data): array
+    {
+        $roleId = (int) $data['role_id'];
+        $data['role_id'] = $roleId;
+        $data['account_type'] = match ($roleId) {
+            User::ROLE_EMPLOYER => 'employer',
+            User::ROLE_TRAINER => 'trainer',
+            User::ROLE_ADMIN => 'admin',
+            default => 'candidate',
+        };
+        $data['is_admin'] = $roleId === User::ROLE_ADMIN;
+
+        if ($roleId !== User::ROLE_EMPLOYER) {
+            $data['company_id'] = null;
+        }
+
+        return $data;
+    }
+
+    private function administratorCount(): int
+    {
+        return User::where(fn ($query) => $query
+            ->where('is_admin', true)
+            ->orWhere('role_id', User::ROLE_ADMIN))
+            ->count();
     }
 }

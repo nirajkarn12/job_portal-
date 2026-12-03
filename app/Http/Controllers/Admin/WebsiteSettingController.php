@@ -42,6 +42,12 @@ class WebsiteSettingController extends Controller
             'hero_banner_file',
             'hero_banner_media_id',
             'remove_hero_banner',
+            'contact_banner_file',
+            'contact_banner_media_id',
+            'remove_contact_banner',
+            'blog_index_banner_file',
+            'blog_index_banner_media_id',
+            'remove_blog_index_banner',
         ]);
         $oldLogoPath = $settings->logo_path;
 
@@ -62,16 +68,20 @@ class WebsiteSettingController extends Controller
             $settings->forceFill(['logo_path' => null, 'logo_original_name' => null])->save();
         }
 
-        if ($file = $request->file('hero_banner_file')) {
-            $media->store($settings, $file, 'homepage_hero', 'public');
-        } elseif ($request->filled('hero_banner_media_id')) {
-            $media->copyLibraryImage(
-                Media::findOrFail($request->integer('hero_banner_media_id')),
+        foreach ([
+            ['file' => 'hero_banner_file', 'media' => 'hero_banner_media_id', 'remove' => 'remove_hero_banner', 'collection' => 'homepage_hero'],
+            ['file' => 'contact_banner_file', 'media' => 'contact_banner_media_id', 'remove' => 'remove_contact_banner', 'collection' => 'contact_page_banner'],
+            ['file' => 'blog_index_banner_file', 'media' => 'blog_index_banner_media_id', 'remove' => 'remove_blog_index_banner', 'collection' => 'blog_index_banner'],
+        ] as $banner) {
+            $this->saveBanner(
+                $request,
                 $settings,
-                'homepage_hero',
+                $media,
+                $banner['file'],
+                $banner['media'],
+                $banner['remove'],
+                $banner['collection'],
             );
-        } elseif ($request->boolean('remove_hero_banner')) {
-            $media->clear($settings, 'homepage_hero');
         }
 
         if ($oldLogoPath && ($request->hasFile('logo_file') || $request->filled('logo_media_id') || $request->boolean('remove_logo'))) {
@@ -99,5 +109,43 @@ class WebsiteSettingController extends Controller
         abort_unless($banner, 404);
 
         return $mediaStorage->preview($banner, true);
+    }
+
+    public function contactBanner(MediaLibraryStorage $mediaStorage): StreamedResponse
+    {
+        $banner = WebsiteSetting::current()->contactPageBannerMedia();
+        abort_unless($banner, 404);
+
+        return $mediaStorage->preview($banner, true);
+    }
+
+    public function blogIndexBanner(MediaLibraryStorage $mediaStorage): StreamedResponse
+    {
+        $banner = WebsiteSetting::current()->blogIndexBannerMedia();
+        abort_unless($banner, 404);
+
+        return $mediaStorage->preview($banner, true);
+    }
+
+    private function saveBanner(
+        WebsiteSettingRequest $request,
+        WebsiteSetting $settings,
+        MediaLibraryStorage $media,
+        string $fileField,
+        string $mediaField,
+        string $removeField,
+        string $collection,
+    ): void {
+        if ($file = $request->file($fileField)) {
+            $media->store($settings, $file, $collection, 'public');
+        } elseif ($request->filled($mediaField)) {
+            $media->copyLibraryImage(
+                Media::findOrFail($request->integer($mediaField)),
+                $settings,
+                $collection,
+            );
+        } elseif ($request->boolean($removeField)) {
+            $media->clear($settings, $collection);
+        }
     }
 }

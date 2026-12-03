@@ -33,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
             'jobs.show',
             'companies.index',
             'companies.show',
+            'blogs.index',
             'trainings.index',
             'trainings.show',
         ], function (View $view): void {

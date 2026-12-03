@@ -13,8 +13,7 @@ class EnsureTrainer
         $trainer = $request->user()?->trainer;
 
         abort_unless(
-            ! $request->user()?->is_admin
-                && $request->user()?->account_type === 'trainer'
+            $request->user()?->isTrainer()
                 && $trainer?->is_active,
             403,
         );

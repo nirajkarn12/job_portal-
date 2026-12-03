@@ -18,9 +18,21 @@ class JobController extends Controller
 {
     public function index(Request $request, AdminTable $table): View
     {
+        $user = $request->user();
+        $query = Job::with(['company', 'category']);
+        if ($user->isEmployer()) {
+            $query->where('company_id', $user->company_id);
+        } elseif ($user->isCandidate()) {
+            $query->where('status', 'published')
+                ->where(function ($query): void {
+                    $query->whereNull('application_deadline')->orWhereDate('application_deadline', '>=', today());
+                })
+                ->whereHas('company', fn ($query) => $query->where('is_active', true));
+        }
+
         $tableData = $table->paginate(
             $request,
-            Job::with(['company', 'category']),
+            $query,
             ['title', 'company.name', 'category.name', 'location', 'status'],
             [
                 'status' => [
@@ -49,15 +61,27 @@ class JobController extends Controller
             'created_at',
         );
 
-        return view('admin.jobs.index', [
+        return view($user->isCandidate() ? 'admin.jobs.candidate-index' : 'admin.jobs.index', [
             ...$tableData,
             'headers' => JobGrid::headers(),
             'routeName' => 'admin.jobs',
+            'appliedJobIds' => $user->isCandidate() ? $user->applications()->pluck('job_id')->all() : [],
         ]);
     }
 
     public function show(Job $job): View
     {
+        $user = request()->user();
+        abort_unless(
+            $user->isAdmin()
+                || ($user->isEmployer() && (int) $user->company_id === (int) $job->company_id)
+                || ($user->isCandidate()
+                    && $job->status === 'published'
+                    && $job->company->is_active
+                    && (! $job->application_deadline || $job->application_deadline->gte(today()))),
+            404,
+        );
+
         $job->load(['company', 'category']);
 
         return view('admin.partials.resource-show', [
@@ -65,14 +89,20 @@ class JobController extends Controller
             'headers' => JobGrid::headers(),
             'routeName' => 'admin.jobs',
             'resourceTitle' => 'Vacancy',
+            'editable' => $user->isAdmin() || $user->isEmployer(),
         ]);
     }
 
     public function create(): View
     {
+        $user = request()->user();
+        abort_unless($user->isAdmin() || ($user->isEmployer() && $user->company_id), 403);
+
         return view('admin.jobs.form', [
             'job' => new Job(['salary_currency' => 'NPR', 'openings' => 1]),
-            'companies' => Company::orderBy('name')->get(),
+            'companies' => $user->isAdmin()
+                ? Company::orderBy('name')->get()
+                : Company::whereKey($user->company_id)->get(),
             'categories' => JobCategory::orderBy('name')->get(),
         ]);
     }
@@ -88,15 +118,21 @@ class JobController extends Controller
 
     public function edit(Job $job): View
     {
+        $this->authorizeJobManagement($job);
+        $user = request()->user();
+
         return view('admin.jobs.form', [
             'job' => $job,
-            'companies' => Company::orderBy('name')->get(),
+            'companies' => $user->isAdmin()
+                ? Company::orderBy('name')->get()
+                : Company::whereKey($user->company_id)->get(),
             'categories' => JobCategory::orderBy('name')->get(),
         ]);
     }
 
     public function update(JobRequest $request, Job $job): RedirectResponse
     {
+        $this->authorizeJobManagement($job);
         $data = $request->validated();
         $data['published_at'] = $this->publishedAt($data['status'], $data['published_at'] ?? $job->published_at);
         $job->update($data);
@@ -106,6 +142,7 @@ class JobController extends Controller
 
     public function destroy(Job $job): RedirectResponse
     {
+        $this->authorizeJobManagement($job);
         if ($job->applications()->exists()) {
             return back()->withErrors(['resource' => 'Delete or reassign this vacancy’s applications before deleting it.']);
         }
@@ -122,5 +159,14 @@ class JobController extends Controller
         }
 
         return $publishedAt ?: now();
+    }
+
+    private function authorizeJobManagement(Job $job): void
+    {
+        $user = request()->user();
+        abort_unless(
+            $user->isAdmin() || ($user->isEmployer() && (int) $user->company_id === (int) $job->company_id),
+            404,
+        );
     }
 }

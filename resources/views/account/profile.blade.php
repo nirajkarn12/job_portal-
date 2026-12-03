@@ -1,8 +1,8 @@
-@extends('layouts.public')
+@extends('layouts.panel')
 
-@section('title', 'Edit profile')
+@section('page-title', 'Edit profile')
 
-@section('content')
+@section('panel-content')
 <section class="account-page account-profile-page" aria-labelledby="account-profile-title">
     <div class="account-card">
         <p class="portal-eyebrow">ACCOUNT SETTINGS</p>
@@ -66,7 +66,7 @@
                 <input id="new-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="8">
             </fieldset>
 
-            @if ($account->account_type === 'candidate')
+            @if ($account->isCandidate())
                 <fieldset class="account-employer-fields">
                     <legend>Resume</legend>
                     <label for="resume-url">External resume link</label>
@@ -87,7 +87,7 @@
                 </fieldset>
             @endif
 
-            @if ($account->account_type === 'employer' && $account->company)
+            @if ($account->isEmployer() && $account->company)
                 <fieldset class="account-employer-fields">
                     <legend>Company profile</legend>
                     <label for="company-name">Company name</label>
@@ -121,7 +121,7 @@
                 </fieldset>
             @endif
 
-            @if ($account->account_type === 'trainer' && $account->trainer)
+            @if ($account->isTrainer() && $account->trainer)
                 <fieldset class="account-employer-fields">
                     <legend>Trainer photo</legend>
                     @if ($account->trainer->photoMedia() || $account->trainer->photo_path)
@@ -142,7 +142,7 @@
             <button class="job-search-submit" type="submit">Save profile</button>
         </form>
 
-        <p class="account-switch-link"><a href="{{ route('account.dashboard') }}">Back to dashboard</a></p>
+        <p class="account-switch-link"><a href="{{ $account->isTrainer() ? route('trainer.dashboard') : route('admin.dashboard') }}">Back to dashboard</a></p>
     </div>
 </section>
 @endsection

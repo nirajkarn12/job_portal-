@@ -58,7 +58,7 @@
                                 @endif
                             </td>
                         @endforeach
-                        @if (! empty($editable) || ! empty($deletable))
+                        @if (! empty($editable) || ! empty($deletable) || $hasShowRoute)
                             <td class="action-cell">
                                 @if (! empty($editable))
                                     <a class="text-button" href="{{ route($routeName.'.edit', $record) }}">Edit</a>

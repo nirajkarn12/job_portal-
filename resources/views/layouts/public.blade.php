@@ -147,7 +147,7 @@
                     <a class="public-nav-register" href="{{ route('account.register') }}">Register</a>
                     <a class="public-nav-employer" href="{{ route('account.register', ['type' => 'employer']) }}">For employers</a>
                 @else
-                    @if (auth()->user()->is_admin)
+                    @if (auth()->user()->isAdmin())
                         <a class="public-nav-signin" href="{{ route('admin.dashboard') }}">Admin panel</a>
                         <form method="POST" action="{{ route('admin.logout') }}">
                             @csrf

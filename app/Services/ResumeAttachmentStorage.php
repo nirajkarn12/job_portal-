@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ResumeAttachmentStorage
@@ -35,6 +36,22 @@ class ResumeAttachmentStorage
             'Content-Security-Policy' => "default-src 'none'; sandbox",
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    public function copyToApplications(string $path, string $owner): string
+    {
+        abort_unless($this->belongsToOwner($path, $owner), 404);
+
+        $disk = Storage::disk(self::DISK);
+        abort_unless($disk->exists($path), 404);
+
+        $extension = preg_replace('/[^a-zA-Z0-9]/', '', pathinfo($path, PATHINFO_EXTENSION));
+        $destination = 'applications/'.Str::uuid().($extension !== '' ? '.'.$extension : '');
+        if (! $disk->copy($path, $destination)) {
+            throw new \RuntimeException('The resume could not be copied to the application.');
+        }
+
+        return $destination;
     }
 
     private function belongsToOwner(string $path, string $owner): bool

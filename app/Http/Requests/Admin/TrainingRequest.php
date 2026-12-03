@@ -20,14 +20,14 @@ class TrainingRequest extends FormRequest
     public function authorize(): bool
     {
         return (bool) (
-            $this->user()?->is_admin
-            || ($this->user()?->account_type === 'trainer' && $this->user()?->trainer?->is_active)
+            $this->user()?->isAdmin()
+            || ($this->user()?->isTrainer() && $this->user()?->trainer?->is_active)
         );
     }
 
     public function rules(): array
     {
-        $isAdmin = (bool) $this->user()?->is_admin;
+        $isAdmin = (bool) $this->user()?->isAdmin();
 
         return [
             'trainer_id' => $isAdmin

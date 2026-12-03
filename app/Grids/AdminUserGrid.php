@@ -9,10 +9,9 @@ class AdminUserGrid
         return [
             'name' => 'Name',
             'email' => 'Email',
-            'account_type' => 'Account type',
+            'role_label' => 'Role',
             'company.name' => 'Company',
             'resume_original_name' => 'Resume',
-            'is_admin' => 'Admin',
             'created_at' => 'Joined',
         ];
     }

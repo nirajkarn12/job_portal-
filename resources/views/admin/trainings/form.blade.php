@@ -6,11 +6,11 @@
 <section class="resource-form-card">
     <div class="form-intro">
         <h2>Training details</h2>
-        <p>{{ auth()->user()->is_admin ? 'Published trainings appear on the public training page and accept student registrations.' : 'You can manage only trainings assigned to your trainer profile.' }}</p>
+        <p>{{ auth()->user()->isAdmin() ? 'Published trainings appear on the public training page and accept student registrations.' : 'You can manage only trainings assigned to your trainer profile.' }}</p>
     </div>
     @if ($trainers->isEmpty())
         <div hidden data-app-toast data-toast-type="warning" data-toast-message="Add an active trainer before creating a training."></div>
-        @if (auth()->user()->is_admin)
+        @if (auth()->user()->isAdmin())
             <a class="primary-link" href="{{ route('admin.trainers.create') }}">Add trainer</a>
         @endif
     @else
@@ -28,7 +28,7 @@
                 <input id="slug" name="slug" value="{{ old('slug', $training->slug) }}" maxlength="191" placeholder="generated-from-title">
                 @error('slug') <span class="field-error">{{ $message }}</span> @enderror
             </div>
-            @if (auth()->user()->is_admin)
+            @if (auth()->user()->isAdmin())
                 <div class="form-field">
                     <label for="trainer_id">Trainer *</label>
                     <select id="trainer_id" name="trainer_id" required>

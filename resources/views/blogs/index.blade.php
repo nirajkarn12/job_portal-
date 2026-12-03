@@ -5,7 +5,11 @@
 @section('canonical', route('blogs.index'))
 
 @section('content')
-<section class="blog-page-heading">
+@php($blogIndexBanner = $websiteSettings->blogIndexBannerMedia())
+<section class="blog-page-heading public-page-hero page-banner-heading{{ $blogIndexBanner ? ' has-page-banner' : '' }}">
+    @if ($blogIndexBanner)
+        <img class="page-heading-banner-image" src="{{ route('website.blog-index-banner') }}" alt="" aria-hidden="true">
+    @endif
     <p class="portal-eyebrow">INSIGHTS AND ADVICE</p>
     <h1>Career blog</h1>
     <p>Ideas and guidance to help you move forward in your career.</p>

@@ -71,8 +71,7 @@ class AdminResumeAttachmentTest extends TestCase
             'email' => 'resume@example.test',
             'password' => 'A-secure-password-123',
             'password_confirmation' => 'A-secure-password-123',
-            'account_type' => 'candidate',
-            'is_admin' => 0,
+            'role_id' => User::ROLE_USER,
             'resume_file' => UploadedFile::fake()->image('portfolio.png'),
         ])->assertRedirect(route('admin.users.index'));
 
@@ -91,8 +90,7 @@ class AdminResumeAttachmentTest extends TestCase
             'email' => $candidate->email,
             'password' => '',
             'password_confirmation' => '',
-            'account_type' => 'candidate',
-            'is_admin' => 0,
+            'role_id' => User::ROLE_USER,
             'remove_resume' => 1,
         ])->assertRedirect(route('admin.users.index'));
 

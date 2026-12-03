@@ -36,9 +36,10 @@ class AdminAuthenticationTest extends TestCase
     public function test_admin_login_page_is_available_to_guests(): void
     {
         $this->get(route('login'))
+            ->assertRedirect(route('account.login'));
+        $this->get(route('account.login'))
             ->assertOk()
-            ->assertSee('Admin sign in')
-            ->assertSee('Sign in to dashboard');
+            ->assertSee('Sign in to your account');
     }
 
     public function test_admin_can_sign_in_and_view_the_dashboard(): void
@@ -58,26 +59,36 @@ class AdminAuthenticationTest extends TestCase
             ->assertOk()
             ->assertSee('Recent accounts')
             ->assertSee('admin@example.com')
-            ->assertSee('class="brand-mark brand-mark-small brand-mark-image" src="'.route('website.favicon').'" alt="" aria-hidden="true"', false);
+            ->assertSee('class="brand-mark brand-mark-small brand-mark-image" src="'.route('website.favicon').'" alt="" aria-hidden="true"', false)
+            ->assertSee('action="'.route('admin.logout').'"', false);
+
+        $this->post(route('admin.logout'))
+            ->assertRedirect(route('account.login'));
+
+        $this->assertGuest();
     }
 
-    public function test_regular_users_cannot_sign_in_to_the_admin_panel(): void
+    public function test_regular_users_can_sign_in_to_the_shared_panel_but_not_admin_resources(): void
     {
         $user = User::factory()->create([
             'email' => 'user@example.com',
             'is_admin' => false,
+            'account_type' => 'candidate',
         ]);
 
-        $this->actingAs($user)->get('/admin')->assertForbidden();
+        $this->actingAs($user)
+            ->get('/admin')
+            ->assertOk();
+        $this->actingAs($user)->get(route('admin.users.index'))->assertForbidden();
 
         auth()->logout();
 
         $this->post(route('admin.login.store'), [
             'email' => 'user@example.com',
             'password' => 'password',
-        ])->assertSessionHasErrors('email');
+        ])->assertRedirect(route('admin.dashboard'));
 
-        $this->assertGuest();
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_admin_seeder_creates_a_privileged_account_from_configuration(): void
@@ -94,6 +105,7 @@ class AdminAuthenticationTest extends TestCase
 
         $this->assertSame('Configured Admin', $admin->name);
         $this->assertTrue($admin->is_admin);
+        $this->assertSame(User::ROLE_ADMIN, $admin->role_id);
         $this->assertTrue(Hash::check('secure-password', $admin->password));
     }
 }

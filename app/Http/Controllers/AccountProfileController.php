@@ -19,7 +19,7 @@ class AccountProfileController extends Controller
     {
         $account = $request->user()->load(['company', 'trainer']);
 
-        if ($account->is_admin) {
+        if ($account->isAdmin()) {
             return view('admin.profile', compact('account'));
         }
 
@@ -36,7 +36,7 @@ class AccountProfileController extends Controller
         $account = $request->user();
         $data = $request->safe()->all();
         $userFields = ['name', 'email', 'phone', 'headline', 'location', 'bio'];
-        if (! $account->is_admin && $account->account_type === 'candidate') {
+        if ($account->isCandidate()) {
             $userFields[] = 'resume_url';
         }
         $userData = Arr::only($data, $userFields);
@@ -51,7 +51,7 @@ class AccountProfileController extends Controller
             $media->clear($account, 'profile_photo');
         }
 
-        if (! $account->is_admin && $account->account_type === 'employer' && $account->company) {
+        if ($account->isEmployer() && $account->company) {
             $account->company->fill([
                 'name' => $data['company_name'],
                 'email' => $data['company_email'] ?? null,
@@ -63,7 +63,7 @@ class AccountProfileController extends Controller
             ])->save();
         }
 
-        if (! $account->is_admin && $account->account_type === 'trainer' && $account->trainer) {
+        if ($account->isTrainer() && $account->trainer) {
             $trainer = $account->trainer;
             $trainer->forceFill([
                 'name' => $account->name,
@@ -86,7 +86,7 @@ class AccountProfileController extends Controller
             }
         }
 
-        if (! $account->is_admin && $account->account_type === 'candidate') {
+        if ($account->isCandidate()) {
             $oldResumePath = $account->resume_path;
             if ($file = $request->file('resume_file')) {
                 $media->store($account, $file, 'resume', 'private');
@@ -117,7 +117,7 @@ class AccountProfileController extends Controller
         ResumeAttachmentStorage $attachments,
         MediaLibraryStorage $mediaStorage,
     ): StreamedResponse {
-        abort_unless($request->user()->account_type === 'candidate', 404);
+        abort_unless($request->user()->isCandidate(), 404);
         $account = $request->user();
 
         if ($resume = $account->resumeMedia()) {

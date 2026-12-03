@@ -29,7 +29,7 @@ class JobPortalController extends Controller
 {
     public function home(): View|RedirectResponse
     {
-        if (auth()->user()?->is_admin) {
+        if (auth()->user()?->isAdmin()) {
             return redirect()->route('admin.dashboard');
         }
 
@@ -274,8 +274,7 @@ class JobPortalController extends Controller
         }
 
         $user = auth()->user();
-        $isSaved = $user?->account_type === 'candidate'
-            && ! $user->is_admin
+        $isSaved = $user?->isCandidate()
             && $job->savedBy()->whereKey($user->getKey())->exists();
 
         $jobSchema = [

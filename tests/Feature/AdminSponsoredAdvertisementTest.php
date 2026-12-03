@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
+use App\Models\Job;
+use App\Models\JobCategory;
 use App\Models\SponsoredAdvertisement;
 use App\Models\User;
 use App\Services\MediaLibraryStorage;
@@ -104,6 +107,60 @@ class AdminSponsoredAdvertisementTest extends TestCase
         $html = $response->getContent();
         $this->assertLessThan(strpos($html, 'YOUR NEXT STEP'), strpos($html, 'Before next step sponsor'));
         $this->assertGreaterThan(strpos($html, 'YOUR NEXT STEP'), strpos($html, 'After next step sponsor'));
+    }
+
+    public function test_homepage_location_and_latest_jobs_sidebar_positions_render(): void
+    {
+        $this->get(route('admin.sponsored-advertisements.create'))
+            ->assertOk()
+            ->assertSee('Homepage full-width location banner')
+            ->assertSee('Homepage latest jobs sidebar');
+
+        $this->createAdvertisement('Location heading sponsor', 'home_location_heading');
+        $this->createAdvertisement('Latest jobs sidebar sponsor', 'home_jobs_sidebar');
+
+        $company = Company::create([
+            'name' => 'Homepage Sponsor Test',
+            'slug' => 'homepage-sponsor-test',
+            'location' => 'Kathmandu',
+            'is_active' => true,
+        ]);
+        $category = JobCategory::create([
+            'name' => 'Sponsor Test Jobs',
+            'slug' => 'sponsor-test-jobs',
+        ]);
+        Job::create([
+            'company_id' => $company->id,
+            'job_category_id' => $category->id,
+            'title' => 'Homepage sponsor test job',
+            'slug' => 'homepage-sponsor-test-job',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'hybrid',
+            'location' => 'Kathmandu',
+            'description' => 'A published job used to display the location section.',
+            'salary_currency' => 'NPR',
+            'openings' => 1,
+            'status' => 'published',
+            'published_at' => now()->subHour(),
+            'application_deadline' => now()->addMonth()->toDateString(),
+        ]);
+
+        auth()->logout();
+        $response = $this->get('/');
+        $response
+            ->assertOk()
+            ->assertSee('home-location-sponsored-slot', false)
+            ->assertSee('sponsored-ad-home_location_heading', false)
+            ->assertSee('Location heading sponsor')
+            ->assertSee('has-home-sidebar', false)
+            ->assertSee('sponsored-ad-home_jobs_sidebar', false)
+            ->assertSee('Latest jobs sidebar sponsor');
+
+        $html = $response->getContent();
+        $this->assertLessThan(
+            strpos($html, '<h2 id="home-location-heading">'),
+            strpos($html, 'sponsored-ad-home_location_heading'),
+        );
     }
 
     public function test_invalid_links_and_positions_are_rejected(): void

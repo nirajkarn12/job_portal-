@@ -47,7 +47,7 @@
                     @guest
                         <a class="job-save-button" href="{{ route('account.login') }}">☆ Save Job</a>
                     @else
-                        @if (auth()->user()->account_type === 'candidate' && ! auth()->user()->is_admin)
+                        @if (auth()->user()->isCandidate())
                             <form method="POST" action="{{ $isSaved ? route('jobs.unsave', ['job' => $job->slug]) : route('jobs.save', ['job' => $job->slug]) }}">
                                 @csrf
                                 @if ($isSaved) @method('DELETE') @endif
