@@ -25,6 +25,9 @@ class JobController extends Controller
         } elseif ($user->isCandidate()) {
             $query->where('status', 'published')
                 ->where(function ($query): void {
+                    $query->whereNull('published_at')->orWhere('published_at', '<=', now());
+                })
+                ->where(function ($query): void {
                     $query->whereNull('application_deadline')->orWhereDate('application_deadline', '>=', today());
                 })
                 ->whereHas('company', fn ($query) => $query->where('is_active', true));
@@ -61,11 +64,18 @@ class JobController extends Controller
             'created_at',
         );
 
+        $visibleJobIds = $tableData['records']->getCollection()->modelKeys();
+
         return view($user->isCandidate() ? 'admin.jobs.candidate-index' : 'admin.jobs.index', [
             ...$tableData,
             'headers' => JobGrid::headers(),
             'routeName' => 'admin.jobs',
-            'appliedJobIds' => $user->isCandidate() ? $user->applications()->pluck('job_id')->all() : [],
+            'appliedJobIds' => $user->isCandidate()
+                ? $user->applications()->whereIn('job_id', $visibleJobIds)->pluck('job_id')->map(static fn ($id): int => (int) $id)->all()
+                : [],
+            'savedJobIds' => $user->isCandidate()
+                ? $user->savedJobs()->whereIn('job_listings.id', $visibleJobIds)->pluck('job_listings.id')->map(static fn ($id): int => (int) $id)->all()
+                : [],
         ]);
     }
 

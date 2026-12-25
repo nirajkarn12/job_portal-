@@ -77,7 +77,7 @@
                 </select>
                 @error('logo_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($company->logoMedia() || ($company->logo_path && $company->logo_original_name))
-                    <img class="company-logo-preview company-logo-large" src="{{ route('admin.companies.logo', $company) }}" alt="Current logo for {{ $company->name }}">
+                    <img class="company-logo-preview company-logo-large" src="{{ route('admin.companies.logo', ['company' => $company, 'v' => $company->logoMedia()?->id ?? $company->updated_at?->format('Uu')]) }}" alt="Current logo for {{ $company->name }}">
                     <span class="muted-copy">{{ $company->logoMedia()?->name ?: $company->logo_original_name }}</span>
                     <label class="checkbox-field"><input type="checkbox" name="remove_logo" value="1"> Remove current logo</label>
                 @endif

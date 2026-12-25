@@ -101,6 +101,38 @@ class AccountAccessTest extends TestCase
             ->assertRedirect(route('account.login'));
     }
 
+    public function test_guest_auth_forms_are_not_cached_and_include_csrf_fields(): void
+    {
+        foreach ([route('account.login'), route('account.register')] as $url) {
+            $response = $this->get($url)
+                ->assertOk()
+                ->assertHeader('Pragma', 'no-cache')
+                ->assertSee('name="_token"', false);
+
+            $cacheControl = $response->headers->get('Cache-Control');
+            $this->assertStringContainsString('no-store', $cacheControl);
+            $this->assertStringContainsString('private', $cacheControl);
+        }
+    }
+
+    public function test_guest_can_sign_in_after_loading_a_fresh_login_form(): void
+    {
+        $candidate = User::factory()->create([
+            'account_type' => 'candidate',
+            'email' => 'fresh-login@example.test',
+            'password' => Hash::make('secure-password'),
+        ]);
+
+        $this->get(route('account.login'))->assertOk();
+
+        $this->post(route('account.login.store'), [
+            'email' => $candidate->email,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($candidate);
+    }
+
     public function test_existing_admin_login_still_redirects_to_admin_dashboard(): void
     {
         User::factory()->create([

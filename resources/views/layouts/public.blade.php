@@ -18,7 +18,7 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="@yield('canonical', url()->current())">
     @if ($websiteSettings->heroBannerMedia() || $websiteSettings->logoMedia() || $websiteSettings->logo_path || $websiteSettings->logo_url)
-        <meta property="og:image" content="{{ $websiteSettings->heroBannerMedia() ? route('website.hero-banner') : (($websiteSettings->logoMedia() || $websiteSettings->logo_path) ? route('website.logo') : $websiteSettings->logo_url) }}">
+        <meta property="og:image" content="{{ $websiteSettings->heroBannerMedia() ? route('website.hero-banner', ['v' => $websiteSettings->heroBannerMedia()->id]) : (($websiteSettings->logoMedia() || $websiteSettings->logo_path) ? route('website.logo', ['v' => $websiteSettings->logoMedia()?->id ?? $websiteSettings->updated_at?->format('Uu')]) : $websiteSettings->logo_url) }}">
     @endif
     <meta name="twitter:card" content="summary_large_image">
     @yield('structured-data')
@@ -65,7 +65,7 @@
     <header class="public-header">
         <a class="public-brand" href="{{ route('home') }}">
             @if ($websiteSettings->logoMedia() || $websiteSettings->logo_path)
-                <img src="{{ route('website.logo') }}" alt="">
+                <img src="{{ route('website.logo', ['v' => $websiteSettings->logoMedia()?->id ?? $websiteSettings->updated_at?->format('Uu')]) }}" alt="">
             @elseif ($websiteSettings->logo_url)
                 <img src="{{ $websiteSettings->logo_url }}" alt="">
             @else
@@ -100,7 +100,7 @@
                             @foreach ($navigationTrainings as $training)
                                 <a class="public-nav-training-item" href="{{ route('trainings.show', $training) }}">
                                     @if ($training->bannerMedia() || $training->banner_path)
-                                        <img class="public-nav-content-thumb" src="{{ route('trainings.banner', $training) }}" alt="" loading="lazy">
+                                        <img class="public-nav-content-thumb" src="{{ route('trainings.banner', ['training' => $training, 'v' => $training->bannerMedia()?->id]) }}" alt="" loading="lazy">
                                     @elseif ($training->banner_url)
                                         <img class="public-nav-content-thumb" src="{{ $training->banner_url }}" alt="" loading="lazy">
                                     @else
@@ -124,7 +124,7 @@
                             @foreach ($navigationBlogPosts as $blogPost)
                                 <a class="public-nav-blog-item" href="{{ route('blogs.show', $blogPost) }}">
                                     @if ($blogPost->bannerMedia())
-                                        <img class="public-nav-content-thumb" src="{{ route('blogs.banner', $blogPost) }}" alt="" loading="lazy">
+                                        <img class="public-nav-content-thumb" src="{{ route('blogs.banner', ['blog' => $blogPost, 'v' => $blogPost->bannerMedia()?->id]) }}" alt="" loading="lazy">
                                     @elseif ($blogPost->banner_url)
                                         <img class="public-nav-content-thumb" src="{{ $blogPost->banner_url }}" alt="" loading="lazy">
                                     @else
@@ -143,9 +143,30 @@
             </nav>
             <nav class="public-nav-actions" aria-label="Account navigation">
                 @guest
-                    <a class="public-nav-signin" href="{{ route('account.login') }}">Sign in</a>
-                    <a class="public-nav-register" href="{{ route('account.register') }}">Register</a>
-                    <a class="public-nav-employer" href="{{ route('account.register', ['type' => 'employer']) }}">For employers</a>
+                    <details class="public-nav-dropdown public-nav-account-dropdown">
+                        <summary class="public-nav-register public-nav-account-trigger">
+                            <svg class="public-nav-account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                            <span>Jobseeker</span>
+                            <span class="public-nav-account-chevron" aria-hidden="true"></span>
+                        </summary>
+                        <div class="public-nav-menu public-nav-account-menu">
+                            <span class="public-nav-menu-label">Job seeker account</span>
+                            <a href="{{ route('account.login') }}">Sign in</a>
+                            <a href="{{ route('account.register', ['type' => 'candidate']) }}">Register</a>
+                        </div>
+                    </details>
+                    <details class="public-nav-dropdown public-nav-account-dropdown">
+                        <summary class="public-nav-employer public-nav-account-trigger">
+                            <svg class="public-nav-account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"></path></svg>
+                            <span>Employer</span>
+                            <span class="public-nav-account-chevron" aria-hidden="true"></span>
+                        </summary>
+                        <div class="public-nav-menu public-nav-account-menu">
+                            <span class="public-nav-menu-label">Employer account</span>
+                            <a href="{{ route('account.login') }}">Sign in</a>
+                            <a href="{{ route('account.register', ['type' => 'employer']) }}">Register</a>
+                        </div>
+                    </details>
                 @else
                     @if (auth()->user()->isAdmin())
                         <a class="public-nav-signin" href="{{ route('admin.dashboard') }}">Admin panel</a>

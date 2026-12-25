@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AccountProfileRequest;
+use App\Models\CareerAssessment;
 use App\Models\User;
 use App\Services\MediaLibraryStorage;
 use App\Services\ResumeAttachmentStorage;
@@ -17,7 +18,7 @@ class AccountProfileController extends Controller
 {
     public function edit(Request $request): View|RedirectResponse
     {
-        $account = $request->user()->load(['company', 'trainer']);
+        $account = $request->user()->load(['company', 'trainer', 'candidateProfile']);
 
         if ($account->isAdmin()) {
             return view('admin.profile', compact('account'));
@@ -98,6 +99,39 @@ class AccountProfileController extends Controller
 
             if ($oldResumePath && ($request->hasFile('resume_file') || $request->boolean('remove_resume'))) {
                 $attachments->delete($oldResumePath, 'users');
+            }
+
+            if (isset($data['candidate_profile'])) {
+                $profileData = $data['candidate_profile'];
+                $consent = (bool) $profileData['ai_processing_consent'];
+                $existingProfile = $account->candidateProfile;
+                $consentVersion = config('ai.consent_version');
+
+                $account->candidateProfile()->updateOrCreate([], [
+                    'skills' => array_values($profileData['skills'] ?? []),
+                    'education' => array_values($profileData['education'] ?? []),
+                    'experience' => array_values($profileData['experience'] ?? []),
+                    'career_interests' => $profileData['career_interests'] ?? null,
+                    'ai_processing_consent_at' => $consent
+                        ? (($existingProfile?->ai_processing_consent_version === $consentVersion)
+                            ? $existingProfile->ai_processing_consent_at
+                            : now())
+                        : null,
+                    'ai_processing_consent_version' => $consent ? $consentVersion : null,
+                ]);
+
+                if (! $consent) {
+                    $account->careerAssessments()
+                        ->whereIn('status', [
+                            CareerAssessment::STATUS_PENDING,
+                            CareerAssessment::STATUS_PROCESSING,
+                        ])
+                        ->update([
+                            'status' => CareerAssessment::STATUS_CANCELLED,
+                            'failure_code' => 'consent_withdrawn',
+                            'completed_at' => now(),
+                        ]);
+                }
             }
         }
 

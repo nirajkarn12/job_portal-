@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AccountNotificationController;
 use App\Http\Controllers\AccountProfileController;
+use App\Http\Controllers\CareerPassportController;
 use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\BlogPostController as AdminBlogPostController;
@@ -48,6 +50,7 @@ Route::get('/blogs/{blog:slug}/banner', [BlogController::class, 'banner'])->name
 Route::get('/blogs/{blog:slug}', [BlogController::class, 'show'])->name('blogs.show');
 Route::get('/site-logo', [JobPortalController::class, 'websiteLogo'])->name('website.logo');
 Route::get('/homepage-banner', [WebsiteSettingController::class, 'heroBanner'])->name('website.hero-banner');
+Route::get('/homepage-hero-foreground', [WebsiteSettingController::class, 'heroForeground'])->name('website.hero-foreground');
 Route::get('/sitemap.xml', [JobPortalController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [JobPortalController::class, 'robots'])->name('robots');
 
@@ -68,7 +71,23 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
     Route::put('/profile', [AccountProfileController::class, 'update'])->name('profile.update');
     Route::get('/profile/photo', [AccountProfileController::class, 'photo'])->name('profile.photo');
     Route::get('/resume', [AccountProfileController::class, 'resume'])->name('profile.resume');
+    Route::get('/notifications', [AccountNotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/{notification}/read', [AccountNotificationController::class, 'markAsRead'])
+        ->whereUuid('notification')
+        ->name('notifications.read');
     Route::post('/logout', [AccountController::class, 'logout'])->name('logout');
+});
+
+Route::middleware(['auth', 'candidate'])->prefix('account')->name('account.')->group(function (): void {
+    Route::get('/career-passport', [CareerPassportController::class, 'index'])->name('career-passport');
+    Route::post('/career-passport/consent', [CareerPassportController::class, 'updateConsent'])
+        ->name('career-passport.consent');
+    Route::post('/career-passport/assessments', [CareerPassportController::class, 'store'])
+        ->middleware('throttle:3,60')
+        ->name('career-passport.assessments.store');
+    Route::delete('/career-passport/assessments/{assessment}', [CareerPassportController::class, 'destroy'])
+        ->whereNumber('assessment')
+        ->name('career-passport.assessments.destroy');
 });
 
 Route::middleware('guest')->prefix('admin')->group(function (): void {

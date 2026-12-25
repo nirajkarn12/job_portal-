@@ -67,12 +67,6 @@
                     </div>
                 </details>
 
-                <details class="admin-nav-group" data-admin-nav-group @if (request()->routeIs('admin.sessions.*')) open @endif>
-                    <summary><x-admin-icon name="sessions" /> System</summary>
-                    <div class="admin-nav-submenu">
-                        <a class="sidebar-link {{ request()->routeIs('admin.sessions.*') ? 'active' : '' }}" href="{{ route('admin.sessions.index') }}"><x-admin-icon name="sessions" /> Sessions</a>
-                    </div>
-                </details>
             @elseif ($isEmployer)
                 <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">
                     <x-admin-icon name="home" /> Overview
@@ -120,6 +114,19 @@
                 </a>
                 <a class="sidebar-link" href="{{ route('home') }}"><x-admin-icon name="external" /> View website</a>
             @endif
+
+            <details class="admin-nav-group" data-admin-nav-group @if ($isAdmin && request()->routeIs('admin.sessions.*')) open @endif>
+                <summary><x-admin-icon name="sessions" /> System</summary>
+                <div class="admin-nav-submenu">
+                    @if ($isAdmin)
+                        <a class="sidebar-link {{ request()->routeIs('admin.sessions.*') ? 'active' : '' }}" href="{{ route('admin.sessions.index') }}"><x-admin-icon name="sessions" /> Sessions</a>
+                    @endif
+                    <form class="admin-nav-logout-form" method="POST" action="{{ $isAdmin ? route('admin.logout') : route('account.logout') }}">
+                        @csrf
+                        <button class="sidebar-link admin-nav-logout" type="submit"><x-admin-icon name="logout" /> Logout</button>
+                    </form>
+                </div>
+            </details>
         </nav>
         <div class="sidebar-note">
             <span class="status-dot"></span>
@@ -127,27 +134,54 @@
         </div>
     </aside>
 
-    <button class="admin-sidebar-edge-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-sidebar" data-admin-nav-toggle>
-        <span aria-hidden="true">☰</span>
-    </button>
-
     <div class="admin-main">
         <header class="admin-header">
+            <button class="admin-sidebar-edge-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="admin-sidebar" data-admin-nav-toggle>
+                <span aria-hidden="true" data-admin-nav-icon>☰</span>
+            </button>
             <div class="admin-header-titlebar">
                 <div>
-                    <p class="eyebrow">{{ $workspaceLabel }}</p>
+                    {{-- <p class="eyebrow">{{ $workspaceLabel }}</p> --}}
                     <h1>@yield('page-title', 'Dashboard')</h1>
                 </div>
             </div>
             <div class="header-user">
-                <div class="user-avatar" aria-hidden="true">
-                    @if (auth()->user()->profilePhoto())
-                        <img class="user-avatar-image" src="{{ route('account.profile.photo') }}" alt="">
-                    @else
-                        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                    @endif
-                </div>
-                <span>{{ auth()->user()->name }}</span>
+                @if ($isEmployer || $isCandidate)
+                    <details
+                        class="header-notifications-menu"
+                        data-notifications-menu
+                        data-notifications-url="{{ route('account.notifications.index') }}"
+                        data-notification-read-url-template="{{ route('account.notifications.read', ['notification' => '__notification__']) }}"
+                    >
+                        <summary class="header-notifications" aria-label="Notifications" aria-expanded="false">
+                            <x-admin-icon name="notifications" />
+                            <span class="header-notification-count" data-notification-count hidden></span>
+                        </summary>
+                        <div class="header-notifications-dropdown">
+                            <h2>Notifications</h2>
+                            <div class="header-notifications-panel" data-notifications-panel role="status" aria-live="polite">
+                                <p>Loading notifications...</p>
+                            </div>
+                        </div>
+                    </details>
+                @endif
+                <details class="header-user-menu">
+                    <summary class="user-avatar" aria-label="Account options">
+                        @if ($panelUser->profilePhoto())
+                            <img class="user-avatar-image" src="{{ route('account.profile.photo') }}" alt="">
+                        @else
+                            {{ strtoupper(substr($panelUser->name, 0, 1)) }}
+                        @endif
+                    </summary>
+                    <div class="header-user-dropdown">
+                        <a href="{{ route('account.profile.edit') }}">Edit profile</a>
+                        <form method="POST" action="{{ $isAdmin ? route('admin.logout') : route('account.logout') }}">
+                            @csrf
+                            <button type="submit">Sign out</button>
+                        </form>
+                    </div>
+                </details>
+                <span class="header-user-name">{{ $panelUser->name }}</span>
                 <form method="POST" action="{{ $isAdmin ? route('admin.logout') : route('account.logout') }}">
                     @csrf
                     <button class="text-button" type="submit">Sign out</button>

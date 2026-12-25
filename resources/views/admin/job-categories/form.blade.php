@@ -37,7 +37,7 @@
                 </select>
                 @error('image_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($category->imageMedia())
-                    <img class="category-image-preview" src="{{ route('job-categories.image', $category) }}" alt="Current image for {{ $category->name }}">
+                    <img class="category-image-preview" src="{{ route('job-categories.image', ['jobCategory' => $category, 'v' => $category->imageMedia()->id]) }}" alt="Current image for {{ $category->name }}">
                     <label class="checkbox-field"><input type="checkbox" name="remove_image" value="1"> Remove current image</label>
                 @endif
             </div>

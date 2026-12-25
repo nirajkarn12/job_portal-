@@ -42,6 +42,8 @@ class WebsiteSettingController extends Controller
             'hero_banner_file',
             'hero_banner_media_id',
             'remove_hero_banner',
+            'hero_foreground_file',
+            'remove_hero_foreground',
             'contact_banner_file',
             'contact_banner_media_id',
             'remove_contact_banner',
@@ -84,6 +86,12 @@ class WebsiteSettingController extends Controller
             );
         }
 
+        if ($file = $request->file('hero_foreground_file')) {
+            $media->store($settings, $file, 'homepage_hero_foreground', 'public');
+        } elseif ($request->boolean('remove_hero_foreground')) {
+            $media->clear($settings, 'homepage_hero_foreground');
+        }
+
         if ($oldLogoPath && ($request->hasFile('logo_file') || $request->filled('logo_media_id') || $request->boolean('remove_logo'))) {
             $logos->delete($oldLogoPath);
         }
@@ -108,7 +116,15 @@ class WebsiteSettingController extends Controller
         $banner = WebsiteSetting::current()->heroBannerMedia();
         abort_unless($banner, 404);
 
-        return $mediaStorage->preview($banner, true);
+        return $mediaStorage->preview($banner, true, 'homepage-hero-webp');
+    }
+
+    public function heroForeground(MediaLibraryStorage $mediaStorage): StreamedResponse
+    {
+        $image = WebsiteSetting::current()->heroForegroundMedia();
+        abort_unless($image, 404);
+
+        return $mediaStorage->preview($image, true, 'homepage-hero-foreground-webp');
     }
 
     public function contactBanner(MediaLibraryStorage $mediaStorage): StreamedResponse

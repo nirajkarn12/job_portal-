@@ -70,7 +70,7 @@
                 </select>
                 @error('photo_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($trainer->photoMedia() || ($trainer->photo_path && $trainer->photo_original_name))
-                    <img class="company-logo-preview company-logo-large" src="{{ route('admin.trainers.photo', $trainer) }}" alt="Current photo of {{ $trainer->name }}">
+                    <img class="company-logo-preview company-logo-large" src="{{ route('admin.trainers.photo', ['trainer' => $trainer, 'v' => $trainer->photoMedia()?->id ?? $trainer->updated_at?->format('Uu')]) }}" alt="Current photo of {{ $trainer->name }}">
                     <span class="muted-copy">{{ $trainer->photoMedia()?->name ?: $trainer->photo_original_name }}</span>
                     <label class="checkbox-field"><input type="checkbox" name="remove_photo" value="1"> Remove uploaded photo</label>
                 @endif

@@ -30,17 +30,17 @@
                             @php($value = data_get($record, $key))
                             <td>
                                 @if ($key === 'logo_original_name' && ($record->logoMedia() || $value))
-                                    <img class="company-logo-preview" src="{{ route('admin.companies.logo', $record) }}" alt="Logo for {{ $record->name }}">
+                                    <img class="company-logo-preview" src="{{ route('admin.companies.logo', ['company' => $record, 'v' => $record->logoMedia()?->id ?? $record->updated_at?->format('Uu')]) }}" alt="Logo for {{ $record->name }}">
                                 @elseif ($key === 'category_image' && $record->imageMedia())
-                                    <img class="company-logo-preview category-grid-image" src="{{ route('job-categories.image', $record) }}" alt="Image for {{ $record->name }}">
+                                    <img class="company-logo-preview category-grid-image" src="{{ route('job-categories.image', ['jobCategory' => $record, 'v' => $record->imageMedia()?->id]) }}" alt="Image for {{ $record->name }}">
                                 @elseif ($key === 'location_image' && $record->imageMedia())
-                                    <img class="company-logo-preview category-grid-image" src="{{ route('location-images.image', $record) }}" alt="Image for {{ $record->name }}">
+                                    <img class="company-logo-preview category-grid-image" src="{{ route('location-images.image', ['locationImage' => $record, 'v' => $record->imageMedia()?->id]) }}" alt="Image for {{ $record->name }}">
                                 @elseif ($key === 'sponsored_advertisement_image' && $record->imageMedia())
-                                    <img class="company-logo-preview category-grid-image" src="{{ route('sponsored-advertisements.image', $record) }}" alt="Banner for {{ $record->title }}">
+                                    <img class="company-logo-preview category-grid-image" src="{{ route('sponsored-advertisements.image', ['sponsoredAdvertisement' => $record, 'v' => $record->imageMedia()?->id]) }}" alt="Banner for {{ $record->title }}">
                                 @elseif ($key === 'photo_original_name' && ($record->photoMedia() || $value))
-                                    <img class="company-logo-preview" src="{{ route($routeName.'.photo', $record) }}" alt="Photo of {{ $record->name }}">
+                                    <img class="company-logo-preview" src="{{ route($routeName.'.photo', ['trainer' => $record, 'v' => $record->photoMedia()?->id ?? $record->updated_at?->format('Uu')]) }}" alt="Photo of {{ $record->name }}">
                                 @elseif ($key === 'banner_original_name' && ($record->bannerMedia() || $value))
-                                    <img class="company-logo-preview" src="{{ route($routeName.'.banner', $record) }}" alt="Banner for {{ $record->title }}">
+                                    <img class="company-logo-preview" src="{{ route($routeName.'.banner', ['training' => $record, 'v' => $record->bannerMedia()?->id ?? $record->updated_at?->format('Uu')]) }}" alt="Banner for {{ $record->title }}">
                                 @elseif ($key === 'resume_original_name' && ($record->resumeMedia() || $value))
                                     <a class="subtle-link" href="{{ route($routeName.'.resume', $record) }}">{{ $record->resumeMedia()?->name ?: $value }}</a>
                                 @elseif ($value instanceof \DateTimeInterface)

@@ -10,7 +10,7 @@
     <article class="blog-article">
         @if ($blogPost->bannerMedia() || $blogPost->banner_url)
             <div class="blog-article-banner">
-                <img src="{{ $blogPost->bannerMedia() ? route('blogs.banner', $blogPost) : $blogPost->banner_url }}" alt="Banner for {{ $blogPost->title }}">
+                <img src="{{ $blogPost->bannerMedia() ? route('blogs.banner', ['blog' => $blogPost, 'v' => $blogPost->bannerMedia()->id]) : $blogPost->banner_url }}" alt="Banner for {{ $blogPost->title }}" decoding="async">
             </div>
         @endif
         <header class="blog-article-heading">

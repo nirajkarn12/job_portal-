@@ -118,7 +118,7 @@
                 </select>
                 @error('banner_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($training->bannerMedia() || ($training->banner_path && $training->banner_original_name))
-                    <img class="training-banner-preview" src="{{ route($routeName.'.banner', $training) }}" alt="Current banner for {{ $training->title }}">
+                    <img class="training-banner-preview" src="{{ route($routeName.'.banner', ['training' => $training, 'v' => $training->bannerMedia()?->id ?? $training->updated_at?->format('Uu')]) }}" alt="Current banner for {{ $training->title }}">
                     <span class="muted-copy">{{ $training->bannerMedia()?->name ?: $training->banner_original_name }}</span>
                     <label class="checkbox-field"><input type="checkbox" name="remove_banner" value="1"> Remove uploaded banner</label>
                 @endif

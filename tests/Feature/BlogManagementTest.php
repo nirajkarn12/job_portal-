@@ -62,7 +62,7 @@ class BlogManagementTest extends TestCase
         $this->get(route('admin.blogs.show', $blogPost))
             ->assertOk()
             ->assertSee($blogPost->title)
-            ->assertSee('src="'.route('admin.blogs.banner', $blogPost).'"', false)
+            ->assertSee('src="'.route('admin.blogs.banner', ['blog' => $blogPost, 'v' => $blogPost->bannerMedia()->id]).'"', false)
             ->assertSee('<h2>Start with the role</h2>', false);
         $this->get(route('admin.blogs.edit', $blogPost))
             ->assertOk()

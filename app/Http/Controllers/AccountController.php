@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WebsiteSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -16,9 +17,9 @@ use Illuminate\View\View;
 
 class AccountController extends Controller
 {
-    public function login(): View
+    public function login(): Response
     {
-        return view('account.login');
+        return $this->uncachedFormView('account.login');
     }
 
     public function authenticate(Request $request): RedirectResponse
@@ -44,9 +45,9 @@ class AccountController extends Controller
         return redirect()->intended($destination);
     }
 
-    public function register(Request $request): View
+    public function register(Request $request): Response
     {
-        return view('account.register', [
+        return $this->uncachedFormView('account.register', [
             'accountType' => $request->query('type') === 'employer' ? 'employer' : 'candidate',
         ]);
     }
@@ -149,5 +150,13 @@ class AccountController extends Controller
         }
 
         return $slug;
+    }
+
+    private function uncachedFormView(string $view, array $data = []): Response
+    {
+        return response()->view($view, $data)
+            ->header('Cache-Control', 'no-store, private, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
     }
 }

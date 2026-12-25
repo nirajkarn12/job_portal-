@@ -8,7 +8,7 @@
 @endphp
 <section class="training-hero public-page-hero page-banner-heading{{ $trainingPageBanner ? ' has-page-banner' : '' }}">
     @if ($trainingPageBanner)
-        <img class="page-heading-banner-image" src="{{ route('website.hero-banner') }}" alt="" aria-hidden="true">
+        <img class="page-heading-banner-image" src="{{ route('website.hero-banner', ['v' => $websiteSettings->heroBannerMedia()?->id]) }}" alt="" aria-hidden="true">
     @endif
     <p class="eyebrow">LEARN AND GROW</p>
     <h1>Professional trainings</h1>
@@ -19,9 +19,9 @@
         <article class="public-training-card">
             <a class="training-card-image" href="{{ route('trainings.show', $training) }}">
                 @if ($training->bannerMedia() || $training->banner_path)
-                    <img src="{{ route('trainings.banner', $training) }}" alt="">
+                    <img src="{{ route('trainings.banner', ['training' => $training, 'v' => $training->bannerMedia()?->id]) }}" alt="" loading="lazy" decoding="async">
                 @elseif ($training->banner_url)
-                    <img src="{{ $training->banner_url }}" alt="">
+                    <img src="{{ $training->banner_url }}" alt="" loading="lazy" decoding="async">
                 @else
                     <span class="training-image-placeholder" aria-hidden="true">Training</span>
                 @endif

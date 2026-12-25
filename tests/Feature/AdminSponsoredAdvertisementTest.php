@@ -38,6 +38,7 @@ class AdminSponsoredAdvertisementTest extends TestCase
         ])->assertRedirect(route('admin.sponsored-advertisements.index'));
 
         $advertisement = SponsoredAdvertisement::firstOrFail();
+        $originalImageId = $advertisement->imageMedia()->id;
         $this->assertNotNull($advertisement->imageMedia());
         Storage::disk('media')->assertExists($advertisement->imageMedia()->getPathRelativeToRoot());
 
@@ -73,11 +74,19 @@ class AdminSponsoredAdvertisementTest extends TestCase
             'link_url' => 'https://sponsor.example.test/updated',
             'sort_order' => 1,
             'is_active' => 0,
+            'image_file' => UploadedFile::fake()->image('updated-sponsor.png'),
         ])->assertRedirect(route('admin.sponsored-advertisements.index'));
 
         $advertisement->refresh();
         $this->assertSame('before_next_step', $advertisement->position);
         $this->assertFalse($advertisement->is_active);
+        $this->assertNotSame($originalImageId, $advertisement->imageMedia()->id);
+        $this->get(route('admin.sponsored-advertisements.edit', $advertisement))
+            ->assertOk()
+            ->assertSee('src="'.route('sponsored-advertisements.image', [
+                'sponsoredAdvertisement' => $advertisement,
+                'v' => $advertisement->imageMedia()->id,
+            ]).'"', false);
         $imagePath = $advertisement->imageMedia()->getPathRelativeToRoot();
         $this->delete(route('admin.sponsored-advertisements.destroy', $advertisement))
             ->assertRedirect(route('admin.sponsored-advertisements.index'));
@@ -85,11 +94,16 @@ class AdminSponsoredAdvertisementTest extends TestCase
         Storage::disk('media')->assertMissing($imagePath);
     }
 
-    public function test_sponsors_render_in_the_jobs_banner_and_around_the_next_step_block(): void
+    public function test_sponsors_render_in_jobs_banner_and_around_home_training_carousel(): void
     {
         $this->createAdvertisement('Jobs side sponsor', 'jobs_title_sidebar');
         $before = $this->createAdvertisement('Before next step sponsor', 'before_next_step');
         $after = $this->createAdvertisement('After next step sponsor', 'after_next_step');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('sponsored-ad-before_next_step', false)
+            ->assertSee('sponsored-ad-after_next_step', false);
 
         auth()->logout();
         $this->get(route('jobs.index'))
@@ -105,8 +119,9 @@ class AdminSponsoredAdvertisementTest extends TestCase
             ->assertSee($after->title);
 
         $html = $response->getContent();
-        $this->assertLessThan(strpos($html, 'YOUR NEXT STEP'), strpos($html, 'Before next step sponsor'));
-        $this->assertGreaterThan(strpos($html, 'YOUR NEXT STEP'), strpos($html, 'After next step sponsor'));
+        $trainingCarouselPosition = strpos($html, 'id="upcoming-trainings-heading"');
+        $this->assertLessThan($trainingCarouselPosition, strpos($html, 'Before next step sponsor'));
+        $this->assertGreaterThan($trainingCarouselPosition, strpos($html, 'After next step sponsor'));
     }
 
     public function test_homepage_location_and_latest_jobs_sidebar_positions_render(): void
@@ -114,7 +129,7 @@ class AdminSponsoredAdvertisementTest extends TestCase
         $this->get(route('admin.sponsored-advertisements.create'))
             ->assertOk()
             ->assertSee('Homepage full-width location banner')
-            ->assertSee('Homepage latest jobs sidebar');
+            ->assertSee('Homepage latest jobs right sidebar');
 
         $this->createAdvertisement('Location heading sponsor', 'home_location_heading');
         $this->createAdvertisement('Latest jobs sidebar sponsor', 'home_jobs_sidebar');
@@ -152,15 +167,27 @@ class AdminSponsoredAdvertisementTest extends TestCase
             ->assertSee('home-location-sponsored-slot', false)
             ->assertSee('sponsored-ad-home_location_heading', false)
             ->assertSee('Location heading sponsor')
-            ->assertSee('has-home-sidebar', false)
+            ->assertSee('home-sponsored-ad-sidebar', false)
             ->assertSee('sponsored-ad-home_jobs_sidebar', false)
             ->assertSee('Latest jobs sidebar sponsor');
 
         $html = $response->getContent();
-        $this->assertLessThan(
-            strpos($html, '<h2 id="home-location-heading">'),
-            strpos($html, 'sponsored-ad-home_location_heading'),
-        );
+        $sponsoredAdvertisementPosition = strpos($html, 'sponsored-ad-home_location_heading');
+        $latestJobsPosition = strpos($html, '<h2 id="latest-jobs-heading">');
+        $latestJobsLayoutPosition = strpos($html, '<section class="latest-opportunity-layout');
+        $latestJobsLayoutEnd = strpos($html, '</section>', $latestJobsLayoutPosition);
+        $sidebarAdvertisementPosition = strpos($html, 'class="home-sponsored-ad-sidebar"');
+        $companySectionPosition = strpos($html, '<section class="portal-section home-company-section"');
+        $this->assertNotFalse($sponsoredAdvertisementPosition);
+        $this->assertNotFalse($latestJobsPosition);
+        $this->assertNotFalse($latestJobsLayoutPosition);
+        $this->assertNotFalse($latestJobsLayoutEnd);
+        $this->assertNotFalse($sidebarAdvertisementPosition);
+        $this->assertNotFalse($companySectionPosition);
+        $this->assertLessThan($latestJobsPosition, $sponsoredAdvertisementPosition);
+        $this->assertGreaterThan($latestJobsLayoutPosition, $sidebarAdvertisementPosition);
+        $this->assertLessThan($latestJobsLayoutEnd, $sidebarAdvertisementPosition);
+        $this->assertLessThan($companySectionPosition, $latestJobsLayoutEnd);
     }
 
     public function test_invalid_links_and_positions_are_rejected(): void

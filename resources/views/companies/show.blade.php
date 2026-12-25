@@ -9,7 +9,7 @@
 <section class="company-profile-card">
     <div class="company-profile-logo">
         @if ($company->logoMedia() || $company->logo_path)
-            <img src="{{ route('companies.logo', ['company' => $company->slug]) }}" alt="{{ $company->name }} logo">
+            <img src="{{ route('companies.logo', ['company' => $company->slug, 'v' => $company->logoMedia()?->id]) }}" alt="{{ $company->name }} logo">
         @elseif ($company->logo_url)
             <img src="{{ $company->logo_url }}" alt="{{ $company->name }} logo">
         @else

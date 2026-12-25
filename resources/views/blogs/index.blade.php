@@ -8,7 +8,7 @@
 @php($blogIndexBanner = $websiteSettings->blogIndexBannerMedia())
 <section class="blog-page-heading public-page-hero page-banner-heading{{ $blogIndexBanner ? ' has-page-banner' : '' }}">
     @if ($blogIndexBanner)
-        <img class="page-heading-banner-image" src="{{ route('website.blog-index-banner') }}" alt="" aria-hidden="true">
+        <img class="page-heading-banner-image" src="{{ route('website.blog-index-banner', ['v' => $websiteSettings->blogIndexBannerMedia()?->id]) }}" alt="" aria-hidden="true">
     @endif
     <p class="portal-eyebrow">INSIGHTS AND ADVICE</p>
     <h1>Career blog</h1>
@@ -19,7 +19,7 @@
         <article class="blog-card">
             @if ($blogPost->bannerMedia() || $blogPost->banner_url)
                 <a class="blog-card-banner" href="{{ route('blogs.show', $blogPost) }}">
-                    <img src="{{ $blogPost->bannerMedia() ? route('blogs.banner', $blogPost) : $blogPost->banner_url }}" alt="" loading="lazy">
+                    <img src="{{ $blogPost->bannerMedia() ? route('blogs.banner', ['blog' => $blogPost, 'v' => $blogPost->bannerMedia()->id]) : $blogPost->banner_url }}" alt="" loading="lazy">
                 </a>
             @endif
             <p class="blog-card-date">{{ ($blogPost->published_at ?: $blogPost->created_at)->format('M j, Y') }}</p>

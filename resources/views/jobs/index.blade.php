@@ -32,7 +32,7 @@
 @endphp
 <section class="jobs-page-heading public-page-hero page-banner-heading{{ $jobsPageBanner ? ' has-page-banner' : '' }}">
     @if ($jobsPageBanner)
-        <img class="page-heading-banner-image" src="{{ route('website.hero-banner') }}" alt="" aria-hidden="true">
+        <img class="page-heading-banner-image" src="{{ route('website.hero-banner', ['v' => $websiteSettings->heroBannerMedia()?->id]) }}" alt="" aria-hidden="true">
     @endif
     <div class="jobs-page-heading-content">
         <div class="jobs-page-heading-copy">
@@ -53,7 +53,7 @@
 <div class="jobs-page-layout">
     <details class="jobs-filter-sidebar" open data-jobs-filter>
         <summary><h2>Popular categories</h2><span class="jobs-filter-chevron" aria-hidden="true"></span></summary>
-        <div class="jobs-filter-content">
+        <div class="jobs-filter-content" id="job-category-filter">
             <a class="filter-category-link {{ $filters['category'] === '' ? 'selected' : '' }}" href="{{ route('jobs.index', $categoryFilterBase) }}">All categories</a>
             @foreach ($categories as $category)
                 <a class="filter-category-link {{ $filters['category'] === $category->slug ? 'selected' : '' }}" href="{{ route('jobs.index', array_merge($categoryFilterBase, ['category' => $category->slug])) }}">
@@ -66,7 +66,7 @@
                         <input type="hidden" name="{{ $name }}" value="{{ $filters[$name] }}">
                     @endif
                 @endforeach
-                <fieldset class="jobs-filter-group">
+                <fieldset class="jobs-filter-group" id="job-location-filter">
                     <legend>Job location</legend>
                     <div class="jobs-filter-checkbox-list">
                         @forelse ($locationsList as $jobLocation)

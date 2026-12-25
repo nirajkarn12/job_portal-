@@ -92,6 +92,72 @@ class AccountProfileTest extends TestCase
         $this->assertTrue(Hash::check('current-password', $account->fresh()->password));
     }
 
+    public function test_candidate_can_save_career_details_and_revoke_ai_processing_consent(): void
+    {
+        $candidate = User::factory()->create(['account_type' => 'candidate']);
+        $profileData = [
+            'skills' => ['Laravel', 'SQL'],
+            'education' => [[
+                'institution' => 'Tribhuvan University',
+                'qualification' => 'Bachelor',
+                'field_of_study' => 'Computer Science',
+                'start_year' => '2020',
+                'end_year' => '2024',
+            ]],
+            'experience' => [[
+                'job_title' => 'Developer',
+                'employer' => 'Example Company',
+                'location' => 'Kathmandu',
+                'started_on' => '2024-01-01',
+                'ended_on' => '',
+                'current' => '1',
+                'description' => 'Builds web applications.',
+            ]],
+            'career_interests' => 'Backend engineering',
+            'ai_processing_consent' => '1',
+        ];
+        $baseData = ['name' => $candidate->name, 'email' => $candidate->email];
+
+        $this->actingAs($candidate)
+            ->put(route('account.profile.update'), $baseData + ['candidate_profile' => $profileData])
+            ->assertRedirect(route('account.profile.edit'));
+
+        $profile = $candidate->fresh()->candidateProfile;
+        $this->assertSame(['Laravel', 'SQL'], $profile->skills);
+        $this->assertSame('Tribhuvan University', $profile->education[0]['institution']);
+        $this->assertSame('Developer', $profile->experience[0]['job_title']);
+        $this->assertSame('Backend engineering', $profile->career_interests);
+        $this->assertTrue($profile->hasCurrentAiProcessingConsent());
+        $consentedAt = $profile->ai_processing_consent_at;
+
+        $profileData['ai_processing_consent'] = '0';
+        $this->put(route('account.profile.update'), $baseData + ['candidate_profile' => $profileData])
+            ->assertRedirect(route('account.profile.edit'));
+
+        $profile = $candidate->fresh()->candidateProfile;
+        $this->assertNull($profile->ai_processing_consent_at);
+        $this->assertNull($profile->ai_processing_consent_version);
+        $this->assertNotNull($consentedAt);
+    }
+
+    public function test_employer_cannot_save_candidate_career_details_or_ai_consent(): void
+    {
+        $employer = User::factory()->create(['account_type' => 'employer']);
+
+        $this->actingAs($employer)
+            ->put(route('account.profile.update'), [
+                'name' => $employer->name,
+                'email' => $employer->email,
+                'candidate_profile' => [
+                    'skills' => ['Laravel'],
+                    'ai_processing_consent' => '1',
+                ],
+            ])
+            ->assertRedirect(route('account.profile.edit'));
+
+        $this->assertDatabaseMissing('candidate_profiles', ['user_id' => $employer->id]);
+    }
+
     public function test_admin_can_edit_their_own_profile_without_changing_admin_access(): void
     {
         $admin = User::factory()->create([

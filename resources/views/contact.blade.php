@@ -9,7 +9,7 @@
 <section class="contact-page" aria-labelledby="contact-page-title">
     <div class="contact-page-heading public-page-hero page-banner-heading{{ $contactPageBanner ? ' has-page-banner' : '' }}">
         @if ($contactPageBanner)
-            <img class="page-heading-banner-image" src="{{ route('website.contact-banner') }}" alt="" aria-hidden="true">
+            <img class="page-heading-banner-image" src="{{ route('website.contact-banner', ['v' => $websiteSettings->contactPageBannerMedia()?->id]) }}" alt="" aria-hidden="true">
         @endif
         <p class="portal-eyebrow">WE’RE HERE TO HELP</p>
         <h1 id="contact-page-title">Contact us</h1>

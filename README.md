@@ -1,5 +1,7 @@
 # Nepal Job Portal
 
+See [AI_CAREER_HUB_ROADMAP.md](AI_CAREER_HUB_ROADMAP.md) for the phased AI Career Hub plan and current implementation status.
+
 ## Local admin setup
 
 The public job portal is served at `/`. Administrators sign in at `/admin/login`; the dashboard is at `/admin`, and an authenticated administrator visiting `/` is redirected to it. The Next.js template in `admin/` is separate from Laravel; the Laravel panel uses the template's indigo and neutral visual theme.

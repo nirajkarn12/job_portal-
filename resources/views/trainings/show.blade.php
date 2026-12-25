@@ -7,9 +7,9 @@
 <article class="training-detail">
     <div class="training-detail-banner">
         @if ($training->bannerMedia() || $training->banner_path)
-            <img src="{{ route('trainings.banner', $training) }}" alt="Banner for {{ $training->title }}">
+            <img src="{{ route('trainings.banner', ['training' => $training, 'v' => $training->bannerMedia()?->id]) }}" alt="Banner for {{ $training->title }}" decoding="async">
         @elseif ($training->banner_url)
-            <img src="{{ $training->banner_url }}" alt="Banner for {{ $training->title }}">
+            <img src="{{ $training->banner_url }}" alt="Banner for {{ $training->title }}" decoding="async">
         @else
             <span class="training-image-placeholder" aria-hidden="true">Professional training</span>
         @endif
@@ -40,7 +40,7 @@
             @endif
             <section class="trainer-card">
                 @if ($training->trainer->photoMedia() || $training->trainer->photo_path)
-                    <img src="{{ route('trainers.photo', $training->trainer) }}" alt="">
+                    <img src="{{ route('trainers.photo', ['trainer' => $training->trainer, 'v' => $training->trainer->photoMedia()?->id]) }}" alt="">
                 @elseif ($training->trainer->photo_url)
                     <img src="{{ $training->trainer->photo_url }}" alt="">
                 @endif

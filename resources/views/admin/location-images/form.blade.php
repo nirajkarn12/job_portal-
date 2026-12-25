@@ -27,7 +27,7 @@
                 </select>
                 @error('image_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($locationImage->imageMedia())
-                    <img class="location-image-preview" src="{{ route('location-images.image', $locationImage) }}" alt="Current image for {{ $locationImage->name }}">
+                    <img class="location-image-preview" src="{{ route('location-images.image', ['locationImage' => $locationImage, 'v' => $locationImage->imageMedia()->id]) }}" alt="Current image for {{ $locationImage->name }}">
                     <label class="checkbox-field"><input type="checkbox" name="remove_image" value="1"> Remove current image</label>
                 @endif
             </div>

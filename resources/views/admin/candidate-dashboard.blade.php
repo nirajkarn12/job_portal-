@@ -9,7 +9,10 @@
         <h2>Welcome, {{ auth()->user()->name }}</h2>
         <p>Browse current opportunities, apply, and keep track of your applications.</p>
     </div>
-    <a class="primary-link" href="{{ route('admin.jobs.index') }}">Browse jobs</a>
+    <div class="dashboard-actions">
+        <a class="secondary-link" href="{{ route('account.career-passport') }}">Career Passport</a>
+        <a class="primary-link" href="{{ route('admin.jobs.index') }}">Browse jobs</a>
+    </div>
 </section>
 
 <section class="stats-grid" aria-label="Job seeker summary">

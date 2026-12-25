@@ -6,7 +6,6 @@ use App\Models\Company;
 use App\Models\BlogPost;
 use App\Models\Job;
 use App\Models\JobCategory;
-use App\Models\LocationImage;
 use App\Models\SponsoredAdvertisement;
 use App\Models\Training;
 use App\Models\WebsiteSetting;
@@ -14,6 +13,7 @@ use App\Services\CompanyLogoStorage;
 use App\Services\MediaLibraryStorage;
 use App\Services\WebsiteLogoStorage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,12 +29,8 @@ class JobPortalController extends Controller
 {
     public function home(): View|RedirectResponse
     {
-        if (auth()->user()?->isAdmin()) {
-            return redirect()->route('admin.dashboard');
-        }
-
         $categories = JobCategory::query()
-            ->with('media')
+            ->select(['id', 'name', 'slug'])
             ->withCount(['jobs' => fn (Builder $query) => $this->applyPublicJobConstraints($query)])
             ->orderByDesc('jobs_count')
             ->limit(8)
@@ -42,18 +38,36 @@ class JobPortalController extends Controller
 
         $companies = Company::query()
             ->where('is_active', true)
+            ->whereHas('jobs', fn (Builder $query) => $this->applyHomepageBrowseJobConstraints($query))
             ->with('media')
             ->with(['jobs' => function (HasMany $query): void {
-                $this->applyPublicJobConstraints($query->getQuery());
+                $this->applyHomepageBrowseJobConstraints($query->getQuery());
                 $query->select(['id', 'company_id', 'title', 'slug'])
-                    ->orderByDesc('published_at');
+                    ->orderByDesc('published_at')
+                    ->limit(2);
             }])
-            ->withCount(['jobs' => fn (Builder $query) => $this->applyPublicJobConstraints($query)])
+            ->withCount(['jobs' => fn (Builder $query) => $this->applyHomepageBrowseJobConstraints($query)])
             ->orderByDesc('jobs_count')
+            ->limit(12)
+            ->get();
+
+        $browseCategories = JobCategory::query()
+            ->select(['id', 'name', 'slug'])
+            ->whereHas('jobs', fn (Builder $query) => $this->applyHomepageBrowseJobConstraints($query))
+            ->withCount(['jobs' => fn (Builder $query) => $this->applyHomepageBrowseJobConstraints($query)])
+            ->with(['jobs' => function (HasMany $query): void {
+                $this->applyHomepageBrowseJobConstraints($query->getQuery());
+                $query->select(['id', 'job_category_id', 'company_id', 'title', 'slug', 'location', 'employment_type', 'workplace_type'])
+                    ->with('company.media')
+                    ->orderByDesc('published_at')
+                    ->limit(5);
+            }])
+            ->orderByDesc('jobs_count')
+            ->limit(8)
             ->get();
 
         $publicJobs = $this->publicJobs();
-        $popularLocations = $this->applyPublicJobConstraints(Job::query())
+        $popularLocations = $this->applyHomepageBrowseJobConstraints(Job::query())
             ->whereNotNull('location')
             ->where('location', '<>', '')
             ->select('location')
@@ -61,33 +75,63 @@ class JobPortalController extends Controller
             ->groupBy('location')
             ->orderByDesc('jobs_count')
             ->orderBy('location')
-            ->limit(6)
+            ->limit(12)
             ->get();
-        $locationImages = LocationImage::with('media')
-            ->get()
-            ->keyBy(fn (LocationImage $locationImage): string => mb_strtolower(trim($locationImage->name)));
+        $rankedCompanyJobs = $this->applyHomepageBrowseJobConstraints(Job::query())
+            ->whereIn('location', $popularLocations->pluck('location'))
+            ->select(['id', 'company_id', 'title', 'slug', 'location', 'employment_type', 'workplace_type', 'published_at'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY location, company_id ORDER BY published_at DESC, id DESC) as company_rank');
+        $rankedLocationJobs = DB::query()
+            ->fromSub($rankedCompanyJobs, 'ranked_company_jobs')
+            ->where('company_rank', 1)
+            ->select(['id', 'company_id', 'title', 'slug', 'location', 'employment_type', 'workplace_type', 'published_at'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY location ORDER BY published_at DESC, id DESC) as location_rank');
+        $jobsByLocation = $popularLocations->isEmpty()
+            ? collect()
+            : Job::query()
+                ->fromSub($rankedLocationJobs, 'ranked_location_jobs')
+                ->where('location_rank', '<=', 5)
+                ->with('company.media')
+                ->get(['id', 'company_id', 'title', 'slug', 'location', 'employment_type', 'workplace_type'])
+                ->groupBy('location');
+        $browseJobs = $this->applyHomepageBrowseJobConstraints(Job::query())
+            ->with('company.media')
+            ->orderByDesc('published_at')
+            ->latest()
+            ->limit(20)
+            ->get(['id', 'company_id', 'title', 'slug', 'location', 'employment_type', 'workplace_type']);
         $hiringCompanies = Company::query()
             ->where('is_active', true)
             ->whereHas('jobs', fn (Builder $query) => $this->applyPublicJobConstraints($query))
             ->count();
+        $latestJobs = $this->publicJobs()->orderByDesc('published_at')->latest()->limit(18)->get();
 
         return view('jobs.home', [
             'categories' => $categories,
             'companies' => $companies,
+            'browseCategories' => $browseCategories,
+            'browseJobs' => $browseJobs,
+            'popularLocations' => $popularLocations,
+            'jobsByLocation' => $jobsByLocation,
+            ...$this->candidateJobActions($latestJobs),
             'sponsoredAdvertisements' => SponsoredAdvertisement::active()
                 ->with('media')
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get()
                 ->groupBy('position'),
-            'popularLocations' => $popularLocations,
-            'locationImages' => $locationImages,
-            'latestJobs' => $this->publicJobs()->orderByDesc('published_at')->latest()->limit(8)->get(),
+            'latestJobs' => $latestJobs,
             'latestBlogPosts' => BlogPost::published()
                 ->with('media')
                 ->orderByDesc('published_at')
                 ->orderByDesc('created_at')
                 ->limit(2)
+                ->get(),
+            'upcomingTrainings' => Training::with(['media', 'trainer'])
+                ->where('status', 'published')
+                ->whereDate('ends_on', '>=', today())
+                ->orderBy('starts_on')
+                ->limit(9)
                 ->get(),
             'training' => Training::with('media')
                 ->where('status', 'published')
@@ -205,9 +249,11 @@ class JobPortalController extends Controller
         $metaTitle = $keyword !== ''
             ? $keyword.' Jobs in Nepal'
             : ($location !== '' ? 'Jobs in '.$location : 'Browse Jobs in Nepal');
+        $jobs = $jobs->orderByDesc('published_at')->latest()->paginate(12)->withQueryString();
 
         return view('jobs.index', [
-            'jobs' => $jobs->orderByDesc('published_at')->latest()->paginate(12)->withQueryString(),
+            'jobs' => $jobs,
+            ...$this->candidateJobActions($jobs->getCollection()),
             'categories' => $categories,
             'matchingCompanies' => $matchingCompanies,
             'sponsoredAdvertisements' => SponsoredAdvertisement::active()
@@ -276,6 +322,8 @@ class JobPortalController extends Controller
         $user = auth()->user();
         $isSaved = $user?->isCandidate()
             && $job->savedBy()->whereKey($user->getKey())->exists();
+        $isApplied = $user?->isCandidate()
+            && $job->applications()->where('user_id', $user->getKey())->exists();
 
         $jobSchema = [
             '@context' => 'https://schema.org',
@@ -318,6 +366,7 @@ class JobPortalController extends Controller
             'jobSummary' => $jobSummary,
             'similarJobs' => $similarJobs->orderByDesc('published_at')->latest()->limit(4)->get(),
             'isSaved' => $isSaved,
+            'isApplied' => $isApplied,
             'deadlineDaysRemaining' => $deadlineDaysRemaining,
             'robots' => $deadlineDaysRemaining !== null && $deadlineDaysRemaining < 0
                 ? 'noindex, follow'
@@ -330,6 +379,7 @@ class JobPortalController extends Controller
         $filters = $request->validate(['q' => ['nullable', 'string', 'max:120']]);
         $query = Company::query()
             ->where('is_active', true)
+            ->whereHas('jobs', fn (Builder $jobs) => $this->applyPublicJobConstraints($jobs))
             ->withCount(['jobs' => fn (Builder $jobs) => $this->applyPublicJobConstraints($jobs)])
             ->orderBy('name');
 
@@ -359,6 +409,7 @@ class JobPortalController extends Controller
         return view('companies.show', [
             'company' => $company,
             'jobs' => $jobs,
+            ...$this->candidateJobActions($jobs->getCollection()),
             'metaTitle' => $company->name.' Jobs and Company Profile',
             'metaDescription' => Str::limit(
                 trim(strip_tags($company->description ?: 'Explore current job openings at '.$company->name.'.')),
@@ -511,6 +562,43 @@ class JobPortalController extends Controller
         return $query->where(fn (Builder $published) => $published->whereNull('published_at')
                 ->orWhere('published_at', '<=', now()))
             ->whereHas('company', fn (Builder $company) => $company->where('is_active', true));
+    }
+
+    private function applyHomepageBrowseJobConstraints(Builder $query): Builder
+    {
+        $this->applyPublicJobConstraints($query);
+        $cutoff = now()->subYear();
+
+        return $query->where(function (Builder $dates) use ($cutoff): void {
+            $dates->where('published_at', '>=', $cutoff)
+                ->orWhere(function (Builder $undated) use ($cutoff): void {
+                    $undated->whereNull('published_at')
+                        ->where('created_at', '>=', $cutoff);
+                });
+        });
+    }
+
+    private function candidateJobActions(Collection $jobs): array
+    {
+        $user = auth()->user();
+        if (! $user?->isCandidate() || $jobs->isEmpty()) {
+            return ['appliedJobIds' => [], 'savedJobIds' => []];
+        }
+
+        $jobIds = $jobs->modelKeys();
+
+        return [
+            'appliedJobIds' => $user->applications()
+                ->whereIn('job_id', $jobIds)
+                ->pluck('job_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all(),
+            'savedJobIds' => $user->savedJobs()
+                ->whereIn('job_listings.id', $jobIds)
+                ->pluck('job_listings.id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all(),
+        ];
     }
 
     private function applyJobListingFilters(Builder $query, array $filters): Builder

@@ -56,7 +56,7 @@
                 </select>
                 @error('logo_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($settings->logoMedia() || ($settings->logo_path && $settings->logo_original_name))
-                    <img class="site-logo-preview" src="{{ route('admin.website-settings.logo') }}" alt="Current website logo">
+                    <img class="site-logo-preview" src="{{ route('admin.website-settings.logo', ['v' => $settings->logoMedia()?->id ?? $settings->updated_at?->format('Uu')]) }}" alt="Current website logo">
                     <span class="muted-copy">{{ $settings->logoMedia()?->name ?: $settings->logo_original_name }}</span>
                     <label class="checkbox-field"><input type="checkbox" name="remove_logo" value="1"> Remove uploaded logo</label>
                 @endif
@@ -77,9 +77,20 @@
                 </select>
                 @error('hero_banner_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($settings->heroBannerMedia())
-                    <img class="hero-banner-preview" src="{{ route('website.hero-banner') }}" alt="Current homepage hero banner preview">
+                    <img class="hero-banner-preview" src="{{ route('website.hero-banner', ['v' => $settings->heroBannerMedia()->id]) }}" alt="Current homepage hero banner preview">
                     <span class="muted-copy">{{ $settings->heroBannerMedia()->name }}</span>
                     <label class="checkbox-field"><input type="checkbox" name="remove_hero_banner" value="1"> Remove homepage banner</label>
+                @endif
+            </div>
+            <div class="form-field form-field-wide">
+                <label for="hero_foreground_file">Homepage hero cutout image (PNG, JPG or GIF; max 10 MB)</label>
+                <input id="hero_foreground_file" name="hero_foreground_file" type="file" accept=".png,.jpg,.jpeg,.gif">
+                @error('hero_foreground_file') <span class="field-error">{{ $message }}</span> @enderror
+                <p class="muted-copy">This image layers over the right side of the existing homepage hero. A transparent PNG gives the cleanest cutout effect; GIF animation is preserved.</p>
+                @if ($settings->heroForegroundMedia())
+                    <img class="hero-foreground-preview" src="{{ route('website.hero-foreground', ['v' => $settings->heroForegroundMedia()->id]) }}" alt="Current homepage hero cutout preview">
+                    <span class="muted-copy">{{ $settings->heroForegroundMedia()->name }}</span>
+                    <label class="checkbox-field"><input type="checkbox" name="remove_hero_foreground" value="1" @checked(old('remove_hero_foreground'))> Remove homepage hero cutout image</label>
                 @endif
             </div>
             <div class="form-field form-field-wide">
@@ -96,7 +107,7 @@
                 </select>
                 @error('contact_banner_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($settings->contactPageBannerMedia())
-                    <img class="hero-banner-preview" src="{{ route('website.contact-banner') }}" alt="Current Contact page banner preview">
+                    <img class="hero-banner-preview" src="{{ route('website.contact-banner', ['v' => $settings->contactPageBannerMedia()->id]) }}" alt="Current Contact page banner preview">
                     <span class="muted-copy">{{ $settings->getFirstMedia('contact_page_banner')?->name ?: 'Currently using the homepage hero banner.' }}</span>
                 @endif
                 @if ($settings->getFirstMedia('contact_page_banner'))
@@ -117,7 +128,7 @@
                 </select>
                 @error('blog_index_banner_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($settings->blogIndexBannerMedia())
-                    <img class="hero-banner-preview" src="{{ route('website.blog-index-banner') }}" alt="Current Blog page banner preview">
+                    <img class="hero-banner-preview" src="{{ route('website.blog-index-banner', ['v' => $settings->blogIndexBannerMedia()->id]) }}" alt="Current Blog page banner preview">
                     <span class="muted-copy">{{ $settings->getFirstMedia('blog_index_banner')?->name ?: 'Currently using the homepage hero banner.' }}</span>
                 @endif
                 @if ($settings->getFirstMedia('blog_index_banner'))

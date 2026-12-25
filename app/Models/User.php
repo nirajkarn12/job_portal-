@@ -28,6 +28,15 @@ class User extends Authenticatable implements HasMedia
     /** @use HasFactory<UserFactory> */
     use HasFactory, InteractsWithMedia, Notifiable;
 
+    protected static function booted(): void
+    {
+        static::deleting(function (User $user): void {
+            foreach ($user->careerAssessments as $assessment) {
+                $assessment->delete();
+            }
+        });
+    }
+
     /**
      * The attributes that are mass assignable.
      *
@@ -149,5 +158,15 @@ class User extends Authenticatable implements HasMedia
     public function trainer(): HasOne
     {
         return $this->hasOne(Trainer::class);
+    }
+
+    public function candidateProfile(): HasOne
+    {
+        return $this->hasOne(CandidateProfile::class);
+    }
+
+    public function careerAssessments(): HasMany
+    {
+        return $this->hasMany(CareerAssessment::class);
     }
 }

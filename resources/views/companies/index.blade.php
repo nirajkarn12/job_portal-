@@ -21,9 +21,9 @@
         <a class="company-directory-card" href="{{ route('companies.show', ['company' => $company->slug]) }}">
             <span class="company-directory-logo">
                 @if ($company->logoMedia() || $company->logo_path)
-                    <img src="{{ route('companies.logo', ['company' => $company->slug]) }}" alt="{{ $company->name }} logo">
+                    <img src="{{ route('companies.logo', ['company' => $company->slug, 'v' => $company->logoMedia()?->id]) }}" alt="{{ $company->name }} logo" loading="lazy" decoding="async">
                 @elseif ($company->logo_url)
-                    <img src="{{ $company->logo_url }}" alt="{{ $company->name }} logo">
+                    <img src="{{ $company->logo_url }}" alt="{{ $company->name }} logo" loading="lazy" decoding="async">
                 @else
                     <span class="employer-logo-fallback" aria-hidden="true">{{ mb_substr($company->name, 0, 1) }}</span>
                 @endif

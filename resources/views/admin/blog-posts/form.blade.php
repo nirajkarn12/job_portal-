@@ -68,7 +68,7 @@
                 </select>
                 @error('banner_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($blogPost->bannerMedia() || $blogPost->banner_url)
-                    <img class="hero-banner-preview" src="{{ $blogPost->bannerMedia() ? route('admin.blogs.banner', $blogPost) : $blogPost->banner_url }}" alt="Current banner for {{ $blogPost->title }}">
+                    <img class="hero-banner-preview" src="{{ $blogPost->bannerMedia() ? route('admin.blogs.banner', ['blog' => $blogPost, 'v' => $blogPost->bannerMedia()->id]) : $blogPost->banner_url }}" alt="Current banner for {{ $blogPost->title }}">
                     <label class="checkbox-field"><input type="checkbox" name="remove_banner" value="1"> Remove current banner</label>
                 @endif
             </div>

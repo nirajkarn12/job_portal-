@@ -51,8 +51,30 @@ class WebsiteSetting extends Model implements HasMedia
     {
         $this->addMediaCollection('website_logo')->useDisk('media')->singleFile();
         $this->addMediaCollection('homepage_hero')->useDisk('media')->singleFile();
+        $this->addMediaCollection('homepage_hero_foreground')->useDisk('media')->singleFile();
         $this->addMediaCollection('contact_page_banner')->useDisk('media')->singleFile();
         $this->addMediaCollection('blog_index_banner')->useDisk('media')->singleFile();
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        if (! function_exists('imagewebp')) {
+            return;
+        }
+
+        $this->addMediaConversion('homepage-hero-webp')
+            ->format('webp')
+            ->quality(82)
+            ->performOnCollections('homepage_hero')
+            ->nonQueued();
+
+        if ($media?->collection_name !== 'homepage_hero_foreground' || $media->mime_type !== 'image/gif') {
+            $this->addMediaConversion('homepage-hero-foreground-webp')
+                ->format('webp')
+                ->quality(82)
+                ->performOnCollections('homepage_hero_foreground')
+                ->nonQueued();
+        }
     }
 
     public function logoMedia(): ?Media
@@ -63,6 +85,11 @@ class WebsiteSetting extends Model implements HasMedia
     public function heroBannerMedia(): ?Media
     {
         return $this->getFirstMedia('homepage_hero');
+    }
+
+    public function heroForegroundMedia(): ?Media
+    {
+        return $this->getFirstMedia('homepage_hero_foreground');
     }
 
     public function contactPageBannerMedia(): ?Media

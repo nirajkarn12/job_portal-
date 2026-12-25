@@ -31,6 +31,13 @@ class JobPortalFrontendTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
     }
 
+    public function test_admin_can_open_the_public_website_from_the_panel(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Find work that moves');
+    }
+
     public function test_guest_homepage_and_search_are_server_rendered_from_published_database_records(): void
     {
         $company = $this->company('Everest Software');
@@ -59,8 +66,8 @@ class JobPortalFrontendTest extends TestCase
 
         auth()->logout();
 
-        $this->get('/')
-            ->assertOk()
+        $response = $this->get('/');
+        $response->assertOk()
             ->assertSee('Find work that moves')
             ->assertSee('data-public-nav-toggle', false)
             ->assertDontSee('<summary class="public-nav-link">Explore', false)
@@ -71,16 +78,40 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee($company->name)
             ->assertSee(route('companies.logo', ['company' => $company->slug]))
             ->assertSee('class="job-result-logo"', false)
-            ->assertSee('Find jobs near you')
-            ->assertSee(route('jobs.index', ['location' => 'Kathmandu']))
+            ->assertDontSee('Build dependable web applications.')
+            ->assertDontSee('EXPLORE BY FIELD')
+            ->assertDontSee('Browse popular categories')
+            ->assertDontSee('EXPLORE BY LOCATION')
+            ->assertDontSee('Find jobs near you')
+            ->assertSee('role="tablist"', false)
+            ->assertSee('Individual Jobs')
+            ->assertSee('Jobs By Company')
+            ->assertSee('Jobs By Industry')
+            ->assertSee('Jobs By Location')
+            ->assertSee('data-home-browse-panel="ByIndustry"', false)
+            ->assertSee('data-home-browse-panel="ByLocation"', false)
+            ->assertSee('class="home-browse-job-card"', false)
+            ->assertSee('class="home-browse-job-arrow"', false)
             ->assertSee(route('account.register', ['type' => 'candidate']))
             ->assertSee(route('account.register', ['type' => 'employer']))
+            ->assertSee('Jobseeker')
+            ->assertSee('Employer')
+            ->assertSee('Job seeker account')
+            ->assertSee('Employer account')
+            ->assertSee('Sign in to apply for Senior Software Engineer', false)
+            ->assertSee('Sign in to save Senior Software Engineer', false)
             ->assertSee('Find your next opportunity')
             ->assertSee('Meet your next great hire')
             ->assertSee('meta name="description"', false)
             ->assertSee('rel="canonical"', false)
             ->assertDontSee('Expired Engineer')
             ->assertDontSee('Draft Designer');
+        $this->assertSame(2, substr_count($response->getContent(), 'class="public-nav-account-icon"'));
+
+        $this->get('/?tab=ByIndustry')
+            ->assertOk()
+            ->assertSee('data-home-browse-tab="ByIndustry" aria-controls="home-browse-panel-industry" aria-selected="true"', false)
+            ->assertSee('data-home-browse-panel="ByIndustry" tabindex="0"', false);
 
         $this->get(route('companies.logo', ['company' => $company->slug]))
             ->assertOk()
@@ -98,6 +129,42 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee($job->title)
             ->assertSee('class="job-result-logo"', false)
             ->assertSee(route('companies.logo', ['company' => $company->slug]));
+    }
+
+    public function test_company_directory_hides_companies_without_open_public_jobs(): void
+    {
+        $category = JobCategory::create(['name' => 'Company Directory Jobs', 'slug' => 'company-directory-jobs']);
+        $hiringCompany = $this->company('Hiring Directory Company');
+        $this->job($hiringCompany, $category, [
+            'title' => 'Open Directory Role',
+            'slug' => 'open-directory-role',
+        ]);
+
+        $this->company('No Vacancy Directory Company');
+
+        $expiredCompany = $this->company('Expired Vacancy Directory Company');
+        $this->job($expiredCompany, $category, [
+            'title' => 'Expired Directory Role',
+            'slug' => 'expired-directory-role',
+            'application_deadline' => today()->subDay()->toDateString(),
+        ]);
+
+        $draftCompany = $this->company('Draft Vacancy Directory Company');
+        $this->job($draftCompany, $category, [
+            'title' => 'Draft Directory Role',
+            'slug' => 'draft-directory-role',
+            'status' => 'draft',
+        ]);
+
+        auth()->logout();
+
+        $this->get(route('companies.index'))
+            ->assertOk()
+            ->assertSee($hiringCompany->name)
+            ->assertSee('1 open role')
+            ->assertDontSee('No Vacancy Directory Company')
+            ->assertDontSee('Expired Vacancy Directory Company')
+            ->assertDontSee('Draft Vacancy Directory Company');
     }
 
     public function test_job_index_filters_by_monthly_npr_salary_range(): void
@@ -351,7 +418,7 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee('0 jobs');
     }
 
-    public function test_homepage_stacks_career_insights_with_the_upcoming_training_banner(): void
+    public function test_homepage_shows_career_insights_and_training_carousel(): void
     {
         $company = $this->company('Homepage Test Employer');
         $category = JobCategory::create(['name' => 'Homepage Jobs', 'slug' => 'homepage-jobs']);
@@ -405,17 +472,122 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee('latest-opportunity-layout has-training has-blog', false)
             ->assertSee('training-side-banner', false)
             ->assertSee(route('trainings.banner', $training))
+            ->assertSee('home-training-carousel', false)
+            ->assertSee('data-home-training-next', false)
+            ->assertSee('Upcoming training programs')
+            ->assertSee(route('trainings.show', $training))
+            ->assertDontSee('home-audience-section', false)
             ->assertSee('blog-side-card', false)
             ->assertSee('Career insights')
             ->assertSee('Homepage Role 8')
-            ->assertDontSee('Homepage Role 9')
+            ->assertSee('Homepage Role 9')
             ->assertSee('home-company-section', false)
             ->assertSee('Homepage Test Employer')
             ->assertSee('9 jobs')
             ->assertSee('Homepage Role 1')
             ->assertSee('+ 7 more openings');
 
-        $this->assertSame(8, substr_count($response->getContent(), 'class="job-result-card"'));
+        $this->assertSame(9, substr_count($response->getContent(), 'class="job-result-card"'));
+    }
+
+    public function test_homepage_latest_jobs_are_limited_to_eighteen(): void
+    {
+        $company = $this->company('Latest Jobs Limit Employer');
+        $category = JobCategory::create(['name' => 'Latest Jobs Limit', 'slug' => 'latest-jobs-limit']);
+
+        for ($index = 1; $index <= 25; $index++) {
+            $this->job($company, $category, [
+                'title' => 'Latest Cap Job '.$index,
+                'slug' => 'latest-cap-job-'.$index,
+                'published_at' => now()->subMinutes($index),
+            ]);
+        }
+
+        auth()->logout();
+        $html = $this->get('/')->assertOk()->getContent();
+        $latestJobsStart = strpos($html, '<div class="latest-jobs-section">');
+        $browseTabsStart = strpos($html, '<section class="portal-section home-company-section"');
+        $this->assertNotFalse($latestJobsStart);
+        $this->assertNotFalse($browseTabsStart);
+
+        $latestJobsMarkup = substr($html, $latestJobsStart, $browseTabsStart - $latestJobsStart);
+        $this->assertStringContainsString('Latest Cap Job 18', $latestJobsMarkup);
+        $this->assertStringNotContainsString('Latest Cap Job 19', $latestJobsMarkup);
+        $this->assertSame(18, substr_count($latestJobsMarkup, 'class="job-result-card"'));
+    }
+
+    public function test_homepage_browse_tabs_use_all_recent_published_open_jobs(): void
+    {
+        $company = $this->company('Browse Filter Active Employer');
+        $category = JobCategory::create(['name' => 'Browse Filter Category', 'slug' => 'browse-filter-category']);
+
+        for ($index = 1; $index <= 25; $index++) {
+            $this->job($company, $category, [
+                'title' => 'Browse Active Job '.$index,
+                'slug' => 'browse-active-job-'.$index,
+                'published_at' => now()->subDays($index),
+                'application_deadline' => today()->addMonth()->toDateString(),
+            ]);
+        }
+
+        $expiredCompany = $this->company('Browse Filter Expired Employer');
+        $this->job($expiredCompany, $category, [
+            'title' => 'Browse Expired Job',
+            'slug' => 'browse-expired-job',
+            'application_deadline' => today()->subDay()->toDateString(),
+        ]);
+
+        $oldCompany = $this->company('Browse Filter Old Employer');
+        $this->job($oldCompany, $category, [
+            'title' => 'Browse Old Job',
+            'slug' => 'browse-old-job',
+            'published_at' => now()->subYear()->subDay(),
+        ]);
+
+        $draftCompany = $this->company('Browse Filter Draft Employer');
+        $this->job($draftCompany, $category, [
+            'title' => 'Browse Draft Job',
+            'slug' => 'browse-draft-job',
+            'status' => 'draft',
+        ]);
+
+        $inactiveCompany = $this->company('Browse Filter Inactive Employer');
+        $inactiveCompany->update(['is_active' => false]);
+        $this->job($inactiveCompany, $category, [
+            'title' => 'Browse Inactive Job',
+            'slug' => 'browse-inactive-job',
+        ]);
+        $this->company('Browse Filter Empty Employer');
+
+        auth()->logout();
+        $html = $this->get('/?tab=Individual')
+            ->assertOk()
+            ->assertSee('Browse Active Job 20')
+            ->assertSee('Browse Filter Active Employer')
+            ->assertSee('Browse Filter Category')
+            ->assertSee('Kathmandu')
+            ->assertDontSee('Browse Expired Job')
+            ->assertDontSee('Browse Old Job')
+            ->assertDontSee('Browse Draft Job')
+            ->assertDontSee('Browse Inactive Job')
+            ->assertDontSee('Browse Filter Expired Employer')
+            ->assertDontSee('Browse Filter Empty Employer')
+            ->getContent();
+
+        $panelStart = strpos($html, 'id="home-browse-panel-individual"');
+        $panelEnd = strpos($html, '</section>', $panelStart);
+        $this->assertNotFalse($panelStart);
+        $this->assertNotFalse($panelEnd);
+        $individualPanel = substr($html, $panelStart, $panelEnd - $panelStart);
+        $this->assertSame(20, substr_count($individualPanel, 'class="home-browse-job-card"'));
+        $this->assertStringNotContainsString('Browse Active Job 21', $individualPanel);
+
+        $locationPanelStart = strpos($html, 'id="home-browse-panel-location"');
+        $locationPanelEnd = strpos($html, '</section>', $locationPanelStart);
+        $this->assertNotFalse($locationPanelStart);
+        $this->assertNotFalse($locationPanelEnd);
+        $locationPanel = substr($html, $locationPanelStart, $locationPanelEnd - $locationPanelStart);
+        $this->assertSame(1, substr_count($locationPanel, 'class="home-browse-job-card"'));
     }
 
     public function test_job_and_company_pages_include_seo_metadata_and_jobposting_schema(): void
@@ -501,6 +673,7 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee('1')
             ->assertSee('Published on')
             ->assertSee('Save Job')
+            ->assertSee('Login to apply')
             ->assertSee('JOB SUMMARY')
             ->assertSee('Help customers find the right products')
             ->assertSee('Mid Level')
@@ -520,15 +693,37 @@ class JobPortalFrontendTest extends TestCase
             ->assertSee($similarJob->title)
             ->assertDontSee('Software Developer')
             ->assertDontSee('Visit company website');
+        $this->get(route('companies.show', ['company' => $company->slug]))
+            ->assertOk()
+            ->assertSee('Login to apply')
+            ->assertSee('Login to save');
 
         $candidate = User::factory()->create(['account_type' => 'candidate']);
         $this->actingAs($candidate)
+            ->from(route('jobs.show', ['job' => $job->slug]))
             ->post(route('jobs.save', ['job' => $job->slug]))
             ->assertRedirect(route('jobs.show', ['job' => $job->slug]));
         $this->assertDatabaseHas('saved_jobs', ['user_id' => $candidate->id, 'job_id' => $job->id]);
         $this->get(route('jobs.show', ['job' => $job->slug]))
             ->assertOk()
-            ->assertSee('data-toast-message="Job saved to your account."', false);
+            ->assertSee('data-toast-message="Job saved to your account."', false)
+            ->assertSee('Apply through portal');
+        $this->from(route('jobs.show', ['job' => $job->slug]))
+            ->post(route('admin.jobs.apply', $job))
+            ->assertRedirect(route('jobs.show', ['job' => $job->slug]))
+            ->assertSessionHas('status', 'Your application was submitted.');
+        $this->assertDatabaseHas('job_applications', [
+            'user_id' => $candidate->id,
+            'job_id' => $job->id,
+            'status' => 'pending',
+        ]);
+        $this->get(route('companies.show', ['company' => $company->slug]))
+            ->assertOk()
+            ->assertSee('Applied')
+            ->assertSee('Saved');
+        $this->get(route('jobs.show', ['job' => $job->slug]))
+            ->assertOk()
+            ->assertSee('You have already applied for this vacancy.');
         $this->get(route('account.dashboard'))
             ->assertRedirect(route('admin.dashboard'));
         $this->get(route('admin.dashboard'))
@@ -707,33 +902,76 @@ class JobPortalFrontendTest extends TestCase
         $this->get(route('admin.website-settings.edit'))
             ->assertOk()
             ->assertSee('Homepage hero headline')
-            ->assertSee(route('website.hero-banner'));
+            ->assertSee(route('website.hero-banner', ['v' => $settings->heroBannerMedia()->id]));
 
         auth()->logout();
         $this->get('/')
             ->assertOk()
             ->assertSee('Build your next chapter in Nepal.')
-            ->assertSee(route('website.hero-banner'));
+            ->assertSee(route('website.hero-banner', ['v' => $settings->heroBannerMedia()->id]));
 
         $this->get(route('website.hero-banner'))
             ->assertOk()
-            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/jpeg')
             ->assertHeader('Cache-Control', 'max-age=86400, public');
 
         $this->get(route('contact'))
             ->assertOk()
             ->assertSee('has-page-banner', false)
-            ->assertSee('src="'.route('website.contact-banner').'"', false);
+            ->assertSee('src="'.route('website.contact-banner', ['v' => $settings->contactPageBannerMedia()->id]).'"', false);
         $this->get(route('blogs.index'))
             ->assertOk()
             ->assertSee('has-page-banner', false)
-            ->assertSee('src="'.route('website.blog-index-banner').'"', false);
+            ->assertSee('src="'.route('website.blog-index-banner', ['v' => $settings->blogIndexBannerMedia()->id]).'"', false);
         $this->get(route('website.contact-banner'))
             ->assertOk()
             ->assertHeader('Content-Type', 'image/jpeg');
         $this->get(route('website.blog-index-banner'))
             ->assertOk()
             ->assertHeader('Content-Type', 'image/jpeg');
+    }
+
+    public function test_admin_can_manage_a_responsive_homepage_hero_foreground_image(): void
+    {
+        $this->put(route('admin.website-settings.update'), [
+            'site_name' => 'Cutout Portal',
+            'hero_foreground_file' => UploadedFile::fake()->image('hero-cutout.png'),
+        ])->assertRedirect(route('admin.website-settings.edit'));
+
+        $settings = WebsiteSetting::findOrFail(1);
+        $foreground = $settings->heroForegroundMedia();
+        $this->assertSame('hero-cutout.png', $foreground?->name);
+
+        $this->get(route('admin.website-settings.edit'))
+            ->assertOk()
+            ->assertSee('Homepage hero cutout image')
+            ->assertSee(route('website.hero-foreground', ['v' => $foreground->id]));
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('job-hero-foreground-image', false)
+            ->assertSee(route('website.hero-foreground', ['v' => $foreground->id]));
+
+        $this->get(route('website.hero-foreground'))
+            ->assertOk()
+            ->assertHeader('Content-Type', function_exists('imagewebp') ? 'image/webp' : 'image/png');
+
+        $this->put(route('admin.website-settings.update'), [
+            'site_name' => 'Cutout Portal',
+            'hero_foreground_file' => UploadedFile::fake()->image('animated-cutout.gif'),
+        ])->assertRedirect(route('admin.website-settings.edit'));
+
+        $this->get(route('website.hero-foreground'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/gif');
+
+        $this->put(route('admin.website-settings.update'), [
+            'site_name' => 'Cutout Portal',
+            'remove_hero_foreground' => '1',
+        ])->assertRedirect(route('admin.website-settings.edit'));
+
+        $this->assertNull(WebsiteSetting::findOrFail(1)->heroForegroundMedia());
+        $this->get(route('website.hero-foreground'))->assertNotFound();
     }
 
     public function test_admin_can_manage_contact_and_blog_banners_independently(): void
@@ -764,11 +1002,11 @@ class JobPortalFrontendTest extends TestCase
         $this->get(route('contact'))
             ->assertOk()
             ->assertSee('has-page-banner', false)
-            ->assertSee('src="'.route('website.contact-banner').'"', false);
+            ->assertSee('src="'.route('website.contact-banner', ['v' => $settings->contactPageBannerMedia()->id]).'"', false);
         $this->get(route('blogs.index'))
             ->assertOk()
             ->assertSee('has-page-banner', false)
-            ->assertSee('src="'.route('website.blog-index-banner').'"', false);
+            ->assertSee('src="'.route('website.blog-index-banner', ['v' => $settings->blogIndexBannerMedia()->id]).'"', false);
         $this->get(route('website.contact-banner'))
             ->assertOk()
             ->assertHeader('Content-Type', 'image/jpeg');

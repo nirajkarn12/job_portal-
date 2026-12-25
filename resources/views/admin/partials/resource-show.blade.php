@@ -10,21 +10,21 @@
 
     if ($routeName === 'admin.companies') {
         $hasStoredLogo = $record->logoMedia() || ($record->logo_path && $record->logo_original_name);
-        $detailImage = $hasStoredLogo ? route('admin.companies.logo', $record) : $record->logo_url;
+        $detailImage = $hasStoredLogo ? route('admin.companies.logo', ['company' => $record, 'v' => $record->logoMedia()?->id ?? $record->updated_at?->format('Uu')]) : $record->logo_url;
         $detailImageAlt = 'Logo for '.$record->name;
         $detailImageClass = 'resource-detail-logo';
     } elseif ($routeName === 'admin.trainers') {
         $hasStoredPhoto = $record->photoMedia() || ($record->photo_path && $record->photo_original_name);
-        $detailImage = $hasStoredPhoto ? route('admin.trainers.photo', $record) : $record->photo_url;
+        $detailImage = $hasStoredPhoto ? route('admin.trainers.photo', ['trainer' => $record, 'v' => $record->photoMedia()?->id ?? $record->updated_at?->format('Uu')]) : $record->photo_url;
         $detailImageAlt = 'Photo of '.$record->name;
         $detailImageClass = 'resource-detail-portrait';
     } elseif ($routeName === 'admin.job-categories' && $record->imageMedia()) {
-        $detailImage = route('job-categories.image', $record);
+        $detailImage = route('job-categories.image', ['jobCategory' => $record, 'v' => $record->imageMedia()?->id]);
         $detailImageAlt = 'Image for '.$record->name;
         $detailImageClass = 'resource-detail-category';
     } elseif ($routeName === 'admin.trainings') {
         $hasStoredBanner = $record->bannerMedia() || ($record->banner_path && $record->banner_original_name);
-        $detailImage = $hasStoredBanner ? route('admin.trainings.banner', $record) : $record->banner_url;
+        $detailImage = $hasStoredBanner ? route('admin.trainings.banner', ['training' => $record, 'v' => $record->bannerMedia()?->id ?? $record->updated_at?->format('Uu')]) : $record->banner_url;
         $detailImageAlt = 'Banner for '.$record->title;
     }
 @endphp

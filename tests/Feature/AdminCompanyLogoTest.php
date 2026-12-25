@@ -38,7 +38,7 @@ class AdminCompanyLogoTest extends TestCase
         $this->get(route('admin.companies.index'))->assertOk();
         $this->get(route('admin.companies.show', $company))
             ->assertOk()
-            ->assertSee('src="'.route('admin.companies.logo', $company).'"', false);
+            ->assertSee('src="'.route('admin.companies.logo', ['company' => $company, 'v' => $oldMedia->id]).'"', false);
         $this->get(route('admin.companies.edit', $company))
             ->assertOk()
             ->assertSee('logo.png');
@@ -58,6 +58,9 @@ class AdminCompanyLogoTest extends TestCase
         $this->assertNotSame($oldMedia->id, $newMedia->id);
         Storage::disk('media')->assertMissing($oldMedia->getPathRelativeToRoot());
         Storage::disk('media')->assertExists($newMedia->getPathRelativeToRoot());
+        $this->get(route('admin.companies.edit', $company))
+            ->assertOk()
+            ->assertSee('src="'.route('admin.companies.logo', ['company' => $company, 'v' => $newMedia->id]).'"', false);
 
         $this->put(route('admin.companies.update', $company), [
             'name' => $company->name,

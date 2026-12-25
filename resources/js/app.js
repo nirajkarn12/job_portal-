@@ -1,4 +1,6 @@
 import './bootstrap';
+import './candidate-profile';
+import './career-passport';
 import $ from 'jquery';
 import Swal from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
@@ -114,6 +116,7 @@ publicNavDropdowns.forEach((dropdown) => {
 const adminShell = document.querySelector('.admin-shell');
 const adminSidebar = document.querySelector('[data-admin-sidebar]');
 const adminNavToggle = document.querySelector('[data-admin-nav-toggle]');
+const adminNavIcon = adminNavToggle?.querySelector('[data-admin-nav-icon]');
 const setAdminNavigationOpen = (isOpen) => {
     if (!(adminShell instanceof HTMLElement) || !(adminSidebar instanceof HTMLElement) || !(adminNavToggle instanceof HTMLButtonElement)) return;
 
@@ -121,6 +124,7 @@ const setAdminNavigationOpen = (isOpen) => {
     adminSidebar.dataset.open = String(isOpen);
     adminNavToggle.setAttribute('aria-expanded', String(isOpen));
     adminNavToggle.setAttribute('aria-label', isOpen ? 'Close admin navigation' : 'Open admin navigation');
+    if (adminNavIcon instanceof HTMLElement) adminNavIcon.textContent = isOpen ? '×' : '☰';
 };
 
 if (adminShell instanceof HTMLElement && adminSidebar instanceof HTMLElement && adminNavToggle instanceof HTMLButtonElement) {
@@ -174,6 +178,164 @@ adminNavGroups.forEach((group) => {
     });
 });
 
+const notificationsMenu = document.querySelector('[data-notifications-menu]');
+if (notificationsMenu instanceof HTMLDetailsElement) {
+    const notificationsPanel = notificationsMenu.querySelector('[data-notifications-panel]');
+    const notificationCount = notificationsMenu.querySelector('[data-notification-count]');
+    const notificationsSummary = notificationsMenu.querySelector('summary');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+
+    if (
+        notificationsPanel instanceof HTMLElement
+        && notificationCount instanceof HTMLElement
+        && notificationsSummary instanceof HTMLElement
+    ) {
+        let isLoadingNotifications = false;
+
+        const updateNotificationCount = (count) => {
+            if (!Number.isInteger(count) || count < 0) {
+                throw new TypeError('The notification count response is invalid.');
+            }
+
+            notificationCount.textContent = count > 99 ? '99+' : String(count);
+            notificationCount.hidden = count === 0;
+            notificationsSummary.setAttribute(
+                'aria-label',
+                count === 0 ? 'Notifications' : `Notifications, ${count} unread`,
+            );
+        };
+
+        const createNotificationStatus = (message) => {
+            const status = document.createElement('p');
+            status.textContent = message;
+            return status;
+        };
+
+        const renderNotifications = (data) => {
+            if (!Array.isArray(data.notifications)) {
+                throw new TypeError('The notifications response is invalid.');
+            }
+
+            updateNotificationCount(data.unread_count);
+            if (data.notifications.length === 0) {
+                notificationsPanel.replaceChildren(createNotificationStatus('No notifications yet.'));
+                return;
+            }
+
+            const list = document.createElement('div');
+            list.className = 'header-notification-list';
+
+            data.notifications.forEach((notification) => {
+                if (!notification.id || !notification.title || !notification.message || !notification.url) {
+                    throw new TypeError('A notification is missing required data.');
+                }
+
+                const link = document.createElement('a');
+                link.className = 'header-notification-item';
+                link.href = notification.url;
+                link.dataset.notificationId = notification.id;
+                link.dataset.read = notification.read_at ? 'true' : 'false';
+                if (!notification.read_at) link.classList.add('is-unread');
+
+                const title = document.createElement('span');
+                title.className = 'header-notification-title';
+                title.textContent = notification.title;
+
+                const message = document.createElement('span');
+                message.className = 'header-notification-message';
+                message.textContent = notification.message;
+
+                const time = document.createElement('span');
+                time.className = 'header-notification-time';
+                time.textContent = notification.created_at;
+
+                link.append(title, message, time);
+                list.append(link);
+            });
+
+            notificationsPanel.replaceChildren(list);
+        };
+
+        const loadNotifications = async () => {
+            if (isLoadingNotifications) return;
+            isLoadingNotifications = true;
+            notificationsPanel.replaceChildren(createNotificationStatus('Loading notifications...'));
+
+            try {
+                const response = await fetch(notificationsMenu.dataset.notificationsUrl, {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                if (!response.ok) throw new Error(`Notification request failed with status ${response.status}.`);
+                renderNotifications(await response.json());
+            } catch (error) {
+                console.error('Unable to load notifications.', error);
+                notificationsPanel.replaceChildren(createNotificationStatus('Could not load notifications. Please try again.'));
+            } finally {
+                isLoadingNotifications = false;
+            }
+        };
+
+        const markNotificationAsRead = async (id) => {
+            if (!csrfToken) throw new Error('The CSRF token is unavailable.');
+
+            const readUrl = notificationsMenu.dataset.notificationReadUrlTemplate
+                .replace('__notification__', encodeURIComponent(id));
+            const response = await fetch(readUrl, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) throw new Error(`Mark-as-read request failed with status ${response.status}.`);
+
+            const data = await response.json();
+            updateNotificationCount(data.unread_count);
+        };
+
+        notificationsMenu.addEventListener('toggle', () => {
+            notificationsSummary.setAttribute('aria-expanded', String(notificationsMenu.open));
+            if (notificationsMenu.open) loadNotifications();
+        });
+        notificationsPanel.addEventListener('click', async (event) => {
+            if (!(event.target instanceof Element)) return;
+
+            const link = event.target.closest('a[data-notification-id]');
+            if (!(link instanceof HTMLAnchorElement) || link.dataset.read === 'true') return;
+
+            event.preventDefault();
+            try {
+                await markNotificationAsRead(link.dataset.notificationId);
+                link.dataset.read = 'true';
+                link.classList.remove('is-unread');
+                window.location.assign(link.href);
+            } catch (error) {
+                console.error('Unable to mark the notification as read.', error);
+                notificationsPanel.prepend(createNotificationStatus('Could not mark this notification as read. Please try again.'));
+            }
+        });
+        document.addEventListener('click', (event) => {
+            if (
+                notificationsMenu.open
+                && event.target instanceof Node
+                && !notificationsMenu.contains(event.target)
+            ) {
+                notificationsMenu.open = false;
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && notificationsMenu.open) {
+                notificationsMenu.open = false;
+                notificationsSummary.focus();
+            }
+        });
+
+        loadNotifications();
+    }
+}
+
 document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
 
@@ -209,6 +371,109 @@ const updateJobFilterState = () => {
 };
 updateJobFilterState();
 jobFilterMedia.addEventListener('change', updateJobFilterState);
+
+const homeBrowseTabs = document.querySelector('[data-home-browse-tabs]');
+if (homeBrowseTabs instanceof HTMLElement) {
+    const tabs = Array.from(homeBrowseTabs.querySelectorAll('[data-home-browse-tab]'));
+    const panels = Array.from(document.querySelectorAll('[data-home-browse-panel]'));
+    const transitionDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
+    let activePanel = panels.find((panel) => !panel.hidden) ?? null;
+
+    const updateHomeBrowseTab = (tab, { updateHistory = false, focus = false } = {}) => {
+        const value = tab.dataset.homeBrowseTab;
+        const targetPanel = panels.find((panel) => panel.dataset.homeBrowsePanel === value);
+        if (!value || !targetPanel) return;
+        const alreadyActive = activePanel === targetPanel && !targetPanel.hidden;
+
+        tabs.forEach((candidate) => {
+            const isSelected = candidate === tab;
+            candidate.setAttribute('aria-selected', String(isSelected));
+            candidate.tabIndex = isSelected ? 0 : -1;
+        });
+
+        activePanel = targetPanel;
+        panels.forEach((panel) => {
+            const isSelected = panel === targetPanel;
+            panel.inert = !isSelected;
+            panel.setAttribute('aria-hidden', String(!isSelected));
+
+            const animation = $(panel).stop(true, true);
+            if (isSelected) {
+                if (alreadyActive) return;
+                animation.hide();
+                panel.hidden = false;
+                if (transitionDuration === 0) {
+                    animation.show();
+                } else {
+                    animation.fadeIn(transitionDuration);
+                }
+            } else if (!panel.hidden) {
+                animation.fadeOut(transitionDuration, () => {
+                    if (panel !== activePanel) panel.hidden = true;
+                });
+            }
+        });
+
+        if (updateHistory && !alreadyActive) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', value);
+            window.history.pushState({ homeBrowseTab: value }, '', url);
+        }
+        if (focus) tab.focus();
+    };
+
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => updateHomeBrowseTab(tab, { updateHistory: true }));
+        tab.addEventListener('keydown', (event) => {
+            let nextIndex = index;
+            if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+            else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+            else if (event.key === 'Home') nextIndex = 0;
+            else if (event.key === 'End') nextIndex = tabs.length - 1;
+            else return;
+
+            event.preventDefault();
+            updateHomeBrowseTab(tabs[nextIndex], { updateHistory: true, focus: true });
+        });
+    });
+
+    const syncHomeBrowseTab = () => {
+        const tabValue = new URLSearchParams(window.location.search).get('tab');
+        const selectedTab = tabs.find((tab) => tab.dataset.homeBrowseTab === tabValue)
+            ?? tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
+        if (selectedTab) updateHomeBrowseTab(selectedTab);
+    };
+
+    syncHomeBrowseTab();
+    window.addEventListener('popstate', syncHomeBrowseTab);
+}
+
+document.querySelectorAll('[data-home-training-carousel]').forEach((carousel) => {
+    const track = carousel.querySelector('[data-home-training-track]');
+    const previous = carousel.querySelector('[data-home-training-previous]');
+    const next = carousel.querySelector('[data-home-training-next]');
+    if (!(track instanceof HTMLElement) || !(previous instanceof HTMLButtonElement) || !(next instanceof HTMLButtonElement)) return;
+
+    const updateControls = () => {
+        const maxScroll = track.scrollWidth - track.clientWidth;
+        previous.disabled = track.scrollLeft <= 1;
+        next.disabled = maxScroll <= 1 || track.scrollLeft >= maxScroll - 1;
+    };
+    const scroll = (direction) => {
+        const card = track.querySelector('.home-training-card');
+        if (!(card instanceof HTMLElement)) return;
+
+        const gap = Number.parseFloat(window.getComputedStyle(track).columnGap) || 0;
+        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        track.scrollBy({ left: direction * (card.getBoundingClientRect().width + gap), behavior });
+    };
+
+    previous.addEventListener('click', () => scroll(-1));
+    next.addEventListener('click', () => scroll(1));
+    track.addEventListener('scroll', updateControls, { passive: true });
+    window.addEventListener('resize', updateControls);
+    updateControls();
+});
 
 document.querySelectorAll('[data-salary-filter]').forEach((form) => {
     const minimum = form.querySelector('[name="salary_min"]');

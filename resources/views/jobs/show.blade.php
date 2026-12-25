@@ -15,7 +15,7 @@
     <div class="job-company-ribbon-identity">
         <div class="job-company-ribbon-logo">
             @if ($job->company->logoMedia() || $job->company->logo_path)
-                <img src="{{ route('companies.logo', ['company' => $job->company->slug]) }}" alt="{{ $job->company->name }} logo">
+                <img src="{{ route('companies.logo', ['company' => $job->company->slug, 'v' => $job->company->logoMedia()?->id]) }}" alt="{{ $job->company->name }} logo">
             @elseif ($job->company->logo_url)
                 <img src="{{ $job->company->logo_url }}" alt="{{ $job->company->name }} logo">
             @else
@@ -95,7 +95,7 @@
             <div class="job-company-card-heading">
                 <div class="job-detail-company-logo">
                     @if ($job->company->logoMedia() || $job->company->logo_path)
-                        <img src="{{ route('companies.logo', ['company' => $job->company->slug]) }}" alt="{{ $job->company->name }} logo">
+                        <img src="{{ route('companies.logo', ['company' => $job->company->slug, 'v' => $job->company->logoMedia()?->id]) }}" alt="{{ $job->company->name }} logo">
                     @elseif ($job->company->logo_url)
                         <img src="{{ $job->company->logo_url }}" alt="{{ $job->company->name }} logo">
                     @else
@@ -131,15 +131,32 @@
     </div>
     <aside class="job-detail-sidebar">
         <div class="job-apply-card">
-            <h2>Interested in this role?</h2>
-            <p>Contact the employer to learn more about the application process.</p>
+            <h2>Ready to apply?</h2>
+            <p>Apply with your job-seeker account, or contact the employer directly.</p>
             @if ($deadlineDaysRemaining === null || $deadlineDaysRemaining >= 0)
-                @if ($job->company->email)
-                    <a class="portal-button portal-button-full" href="mailto:{{ $job->company->email }}?subject={{ rawurlencode('Job application: '.$job->title) }}">Apply by email <span aria-hidden="true">→</span></a>
-                @elseif ($job->company->website)
-                    <a class="portal-button portal-button-full" href="{{ $job->company->website }}" target="_blank" rel="noopener noreferrer">Apply on company website <span aria-hidden="true">↗</span></a>
+                @auth
+                    @if (auth()->user()->isCandidate())
+                        @if ($isApplied)
+                            <p class="job-application-status" role="status">You have already applied for this vacancy.</p>
+                            <a class="job-application-history-link" href="{{ route('admin.applications.index') }}">View my applications</a>
+                        @else
+                            <form method="POST" action="{{ route('admin.jobs.apply', $job) }}">
+                                @csrf
+                                <button class="portal-button portal-button-full" type="submit">Apply through portal <span aria-hidden="true">→</span></button>
+                            </form>
+                        @endif
+                    @else
+                        <p class="job-application-status">A job-seeker account is required to apply through the portal.</p>
+                    @endif
                 @else
-                    <a class="portal-button portal-button-full" href="{{ route('companies.show', ['company' => $job->company->slug]) }}">Contact employer <span aria-hidden="true">→</span></a>
+                    <a class="portal-button portal-button-full" href="{{ route('account.login') }}">Login to apply <span aria-hidden="true">→</span></a>
+                @endauth
+                @if ($job->company->email)
+                    <a class="job-application-history-link job-direct-apply-link" href="mailto:{{ $job->company->email }}?subject={{ rawurlencode('Job application: '.$job->title) }}">Apply by email <span aria-hidden="true">→</span></a>
+                @elseif ($job->company->website)
+                    <a class="job-application-history-link job-direct-apply-link" href="{{ $job->company->website }}" target="_blank" rel="noopener noreferrer">Apply on company website <span aria-hidden="true">↗</span></a>
+                @else
+                    <a class="job-application-history-link job-direct-apply-link" href="{{ route('companies.show', ['company' => $job->company->slug]) }}">Contact employer <span aria-hidden="true">→</span></a>
                 @endif
                 @if ($deadlineDaysRemaining === 0)
                     <p class="job-application-deadline">Today is the last day to apply ({{ $job->application_deadline->format('M j, Y') }}).</p>

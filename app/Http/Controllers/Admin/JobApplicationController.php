@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\JobApplicationRequest;
 use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\User;
+use App\Notifications\JobApplicationNotification;
 use App\Services\MediaLibraryStorage;
 use App\Services\ResumeAttachmentStorage;
 use App\Support\AdminTable;
@@ -94,6 +95,7 @@ class JobApplicationController extends Controller
         if ($file = $request->file('resume_file')) {
             $media->store($application, $file, 'application_resume', 'private');
         }
+        $this->notifyApplicationSubmitted($application);
 
         return redirect()->route('admin.applications.index')->with('status', 'Application created.');
     }
@@ -116,6 +118,15 @@ class JobApplicationController extends Controller
         $data = $request->safe()->except(['resume_file', 'remove_resume']);
         $oldPath = $application->resume_path;
         $application->update($data);
+
+        if ($application->wasChanged('status') && $application->user) {
+            $application->user->notify(new JobApplicationNotification(
+                'Application status updated',
+                "Your application for {$application->job->title} is now ".Str::headline($application->status).'.',
+                route('admin.applications.show', $application),
+                $application->id,
+            ));
+        }
 
         if ($file = $request->file('resume_file')) {
             $media->store($application, $file, 'application_resume', 'private');
@@ -175,6 +186,7 @@ class JobApplicationController extends Controller
         abort_unless(
             $job->status === 'published'
                 && $job->company()->where('is_active', true)->exists()
+                && (! $job->published_at || $job->published_at->lte(now()))
                 && (! $job->application_deadline || $job->application_deadline->gte(today())),
             404,
         );
@@ -200,8 +212,35 @@ class JobApplicationController extends Controller
                 'resume_original_name' => $user->resume_original_name,
             ])->save();
         }
+        $this->notifyApplicationSubmitted($application);
 
         return back()->with('status', 'Your application was submitted.');
+    }
+
+    private function notifyApplicationSubmitted(JobApplication $application): void
+    {
+        $application->loadMissing(['job.company.users', 'user']);
+        $job = $application->job;
+        $candidate = $application->user;
+        $url = route('admin.applications.show', $application);
+
+        if ($candidate?->isCandidate()) {
+            $candidate->notify(new JobApplicationNotification(
+                'Application submitted',
+                "Your application for {$job->title} has been submitted.",
+                $url,
+                $application->id,
+            ));
+        }
+
+        foreach ($job->company->users->filter(static fn (User $user): bool => $user->isEmployer()) as $employer) {
+            $employer->notify(new JobApplicationNotification(
+                'New job application',
+                "{$candidate->name} applied for {$job->title}.",
+                $url,
+                $application->id,
+            ));
+        }
     }
 
     private function authorizeApplicationAccess(JobApplication $application): void

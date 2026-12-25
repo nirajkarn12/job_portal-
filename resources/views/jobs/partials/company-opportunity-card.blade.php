@@ -1,9 +1,9 @@
 <article class="home-company-card">
     <a class="home-company-logo" href="{{ route('companies.show', ['company' => $company->slug]) }}" aria-label="View {{ $company->name }} company profile">
         @if ($company->logoMedia() || $company->logo_path)
-            <img src="{{ route('companies.logo', ['company' => $company->slug]) }}" alt="">
+            <img src="{{ route('companies.logo', ['company' => $company->slug, 'v' => $company->logoMedia()?->id]) }}" alt="" loading="lazy" decoding="async">
         @elseif ($company->logo_url)
-            <img src="{{ $company->logo_url }}" alt="">
+            <img src="{{ $company->logo_url }}" alt="" loading="lazy" decoding="async">
         @else
             <span class="employer-logo-fallback" aria-hidden="true">{{ mb_substr($company->name, 0, 1) }}</span>
         @endif

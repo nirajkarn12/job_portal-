@@ -87,7 +87,7 @@ class MediaLibraryStorage
         $model->clearMediaCollection($collection);
     }
 
-    public function preview(Media $media, bool $public = false): StreamedResponse
+    public function preview(Media $media, bool $public = false, ?string $conversionName = null): StreamedResponse
     {
         abort_unless($this->isSafeImage($media), 404);
         if ($public) {
@@ -96,12 +96,22 @@ class MediaLibraryStorage
 
         $disk = Storage::disk($media->disk);
         $path = $this->pathFor($media);
+        $contentType = $media->mime_type;
+
+        if ($conversionName && $media->hasGeneratedConversion($conversionName)) {
+            $conversionPath = $media->getPathRelativeToRoot($conversionName);
+            if ($disk->exists($conversionPath)) {
+                $path = $conversionPath;
+                $contentType = 'image/webp';
+            }
+        }
+
         abort_unless($disk->exists($path), 404);
 
         return $disk->response($path, $media->name, [
             'Cache-Control' => $public ? 'public, max-age=86400' : 'private, no-store',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
-            'Content-Type' => $media->mime_type,
+            'Content-Type' => $contentType,
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

@@ -49,7 +49,7 @@ class TrainingManagementTest extends TestCase
             ->assertHeader('Content-Type', 'image/png');
         $this->get(route('admin.trainers.show', $trainer))
             ->assertOk()
-            ->assertSee('src="'.route('admin.trainers.photo', $trainer).'"', false);
+            ->assertSee('src="'.route('admin.trainers.photo', ['trainer' => $trainer, 'v' => $trainerPhoto->id]).'"', false);
 
         $this->get(route('admin.trainings.create'))->assertOk()->assertSee('Training details');
         $this->post(route('admin.trainings.store'), $this->trainingInput($trainer, [
@@ -64,7 +64,7 @@ class TrainingManagementTest extends TestCase
             ->assertHeader('Content-Type', 'image/jpeg');
         $this->get(route('admin.trainings.show', $training))
             ->assertOk()
-            ->assertSee('src="'.route('admin.trainings.banner', $training).'"', false);
+            ->assertSee('src="'.route('admin.trainings.banner', ['training' => $training, 'v' => $banner->id]).'"', false);
 
         $this->get(route('trainings.banner', $training))->assertOk();
         $this->get(route('trainers.photo', $trainer))->assertOk();

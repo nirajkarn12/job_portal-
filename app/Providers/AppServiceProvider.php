@@ -6,6 +6,8 @@ use App\Models\BlogPost;
 use App\Models\JobCategory;
 use App\Models\Training;
 use App\Models\WebsiteSetting;
+use App\Services\CareerPassport\CareerAssessmentProvider;
+use App\Services\CareerPassport\OpenAiCareerAssessmentProvider;
 use Illuminate\Support\Facades\View as ViewFacade;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View;
@@ -17,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(CareerAssessmentProvider::class, OpenAiCareerAssessmentProvider::class);
     }
 
     /**

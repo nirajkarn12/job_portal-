@@ -47,6 +47,11 @@
                                     <button class="text-button" type="submit">Apply</button>
                                 </form>
                             @endif
+                            <form method="POST" action="{{ in_array($record->id, $savedJobIds, true) ? route('jobs.unsave', ['job' => $record->slug]) : route('jobs.save', ['job' => $record->slug]) }}">
+                                @csrf
+                                @if (in_array($record->id, $savedJobIds, true)) @method('DELETE') @endif
+                                <button class="text-button" type="submit">{{ in_array($record->id, $savedJobIds, true) ? 'Unsave' : 'Save' }}</button>
+                            </form>
                         </td>
                     </tr>
                 @empty

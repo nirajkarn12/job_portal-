@@ -50,7 +50,7 @@
                 </select>
                 @error('image_media_id') <span class="field-error">{{ $message }}</span> @enderror
                 @if ($advertisement->imageMedia())
-                    <img class="sponsored-ad-preview" src="{{ route('sponsored-advertisements.image', $advertisement) }}" alt="Current banner for {{ $advertisement->title }}">
+                    <img class="sponsored-ad-preview" src="{{ route('sponsored-advertisements.image', ['sponsoredAdvertisement' => $advertisement, 'v' => $advertisement->imageMedia()->id]) }}" alt="Current banner for {{ $advertisement->title }}">
                 @endif
             </div>
         </div>

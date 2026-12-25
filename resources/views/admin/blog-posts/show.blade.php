@@ -19,7 +19,7 @@
     @if ($blogPost->bannerMedia() || $blogPost->banner_url)
         <img
             class="admin-blog-banner"
-            src="{{ $blogPost->bannerMedia() ? route('admin.blogs.banner', $blogPost) : $blogPost->banner_url }}"
+            src="{{ $blogPost->bannerMedia() ? route('admin.blogs.banner', ['blog' => $blogPost, 'v' => $blogPost->bannerMedia()->id]) : $blogPost->banner_url }}"
             alt="Banner for {{ $blogPost->title }}"
         >
     @endif

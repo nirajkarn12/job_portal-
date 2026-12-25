@@ -30,7 +30,11 @@ class RoleAccessTest extends TestCase
         $this->actingAs($candidate);
 
         $this->get(route('account.profile.edit'))->assertOk()->assertSee('Edit your profile');
-        $this->get(route('admin.dashboard'))->assertOk()->assertSee('JOB SEEKER WORKSPACE');
+        $this->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('JOB SEEKER WORKSPACE')
+            ->assertSee('data-admin-nav-toggle', false)
+            ->assertSee('aria-controls="admin-sidebar"', false);
         $this->get(route('admin.jobs.index'))->assertOk();
         $this->get(route('admin.users.index'))->assertForbidden();
         $this->get(route('trainer.dashboard'))->assertForbidden();
@@ -63,8 +67,13 @@ class RoleAccessTest extends TestCase
         ]);
 
         $this->actingAs($employer)
-            ->get(route('admin.jobs.index'))
-            ->assertOk();
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('EMPLOYER WORKSPACE')
+            ->assertSee('data-admin-nav-toggle', false)
+            ->assertSee('aria-controls="admin-sidebar"', false);
+
+        $this->actingAs($employer)->get(route('admin.jobs.index'))->assertOk();
 
         $this->put(route('account.profile.update'), [
             'name' => $employer->name,
@@ -90,6 +99,8 @@ class RoleAccessTest extends TestCase
         $job = $this->job($company, 'Open role');
         $draft = $this->job($company, 'Draft role', 'draft');
         $expired = $this->job($company, 'Expired role', 'published', today()->subDay());
+        $scheduled = $this->job($company, 'Scheduled role');
+        $scheduled->update(['published_at' => now()->addDay()]);
         $candidate = User::factory()->create(['account_type' => 'candidate']);
         Storage::disk('resumes')->put('users/candidate-resume.pdf', 'resume contents');
         $candidate->forceFill([
@@ -102,15 +113,21 @@ class RoleAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Open role')
             ->assertDontSee('Draft role')
-            ->assertDontSee('Expired role');
+            ->assertDontSee('Expired role')
+            ->assertDontSee('Scheduled role')
+            ->assertSee('Save');
 
         $this->get(route('admin.jobs.show', $job))->assertOk()->assertDontSee('>Edit<', false);
+        $this->post(route('jobs.save', ['job' => $job->slug]))->assertRedirect();
+        $this->assertDatabaseHas('saved_jobs', ['user_id' => $candidate->id, 'job_id' => $job->id]);
+        $this->get(route('admin.jobs.index'))->assertOk()->assertSee('Unsave');
         $this->post(route('admin.jobs.apply', $job))->assertRedirect();
         $this->post(route('admin.jobs.apply', $job))
             ->assertRedirect()
             ->assertSessionHas('status', 'You have already applied for this vacancy.');
         $this->post(route('admin.jobs.apply', $draft))->assertNotFound();
         $this->post(route('admin.jobs.apply', $expired))->assertNotFound();
+        $this->post(route('admin.jobs.apply', $scheduled))->assertNotFound();
 
         $application = JobApplication::where('job_id', $job->id)->where('user_id', $candidate->id)->firstOrFail();
         $this->assertSame('pending', $application->status);
